@@ -145,8 +145,19 @@ const stylesSource = await readFile(new URL("../src/app/styles.css", import.meta
 expect(stylesSource.includes(':not([transform*="scale("])'), "preview CSS must preserve non-scaling-stroke on internally scaled authored paths");
 const fogMaskSource = await readFile(new URL("../src/sudokupad/fog/fogMasks.ts", import.meta.url), "utf8");
 expect(fogMaskSource.includes('[mask="url(#fog-mask-fog)"]'), "authored fog-mask references must be scoped per board");
-expect(fogMaskSource.includes('fogEdge.setAttribute("clip-path", `url(#${fogInnerClipId})`)'), "fog mask must be clipped inside hidden cells");
-expect(fogMaskSource.includes('fogEdge.appendChild(shapeUse)') && !fogMaskSource.includes("function edgeUses(") && fogMaskSource.includes('coverPath.setAttribute("d", fogOutline)'), "fog must conceal all hidden artwork with an opaque mask and cover");
+expect(fogMaskSource.includes('fogEdge.setAttribute("clip-path", `url(#${fogBoardClipId})`)'), "fog gradient must not obscure exterior clues");
+expect(fogMaskSource.includes('fogCore.setAttribute("d", opaqueCellPath(fogged))'), "exact hidden cell geometry must not depend on the outline tracer");
+expect(fogMaskSource.includes('edgeUses(fogShapeId, false).forEach') && fogMaskSource.indexOf('edgeUses(fogShapeId, false).forEach') < fogMaskSource.indexOf('fogEdge.appendChild(opaqueFog)') && fogMaskSource.includes('opaqueFog.classList.add("fog-mask-black")'), "artwork mask must restore full opacity after the gradient");
+expect(fogMaskSource.includes('edgeUses(fogShapeId, true).forEach') && fogMaskSource.indexOf('edgeUses(fogShapeId, true).forEach') < fogMaskSource.indexOf('lightEdge.appendChild(opaqueLight)') && fogMaskSource.includes('opaqueLight.classList.add("fog-mask-white")'), "cover mask must restore full opacity after the gradient");
+expect(fogMaskSource.includes('coverRect.setAttribute("mask", `url(#${lightMaskId})`)'), "fog cover must render the restored translucent edge");
+
+// RAT RUN 39: Together Apart has a nontrivial initial fog layout.
+const togetherApart = await loadResolvedSudokuPadPayload(await archivedPayload("pja7uaxak9.json"), {
+  context: { sourceId: "pja7uaxak9", urlSettings: emptySudokuPadUrlSettings() },
+});
+expect(togetherApart.scene.fog, "pja7uaxak9: fog missing");
+const togetherApartLit = getSudokuPadLitCells(togetherApart.scene);
+expect(togetherApart.scene.rows === 11 && togetherApart.scene.cols === 11 && togetherApartLit.length === 6, "pja7uaxak9: initial fog layout changed");
 
 // Imported SVG backgrounds and letter givens must preserve source fidelity.
 // Outside-grid artwork/clues are features of the source format, not special cases.
