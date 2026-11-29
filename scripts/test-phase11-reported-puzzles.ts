@@ -145,8 +145,8 @@ const stylesSource = await readFile(new URL("../src/app/styles.css", import.meta
 expect(stylesSource.includes(':not([transform*="scale("])'), "preview CSS must preserve non-scaling-stroke on internally scaled authored paths");
 const fogMaskSource = await readFile(new URL("../src/sudokupad/fog/fogMasks.ts", import.meta.url), "utf8");
 expect(fogMaskSource.includes('[mask="url(#fog-mask-fog)"]'), "authored fog-mask references must be scoped per board");
-expect(fogMaskSource.includes('fogEdge.setAttribute("clip-path", `url(#${fogInnerClipId})`)'), "fog soft edge must be clipped inside hidden cells");
-expect(fogMaskSource.indexOf('fogEdge.appendChild(shapeUse)') < fogMaskSource.indexOf('edgeUses(fogShapeId).forEach((use) => fogEdge.appendChild(use))'), "fog edge strokes must be drawn after the opaque hidden region, not outside the revealed border");
+expect(fogMaskSource.includes('fogEdge.setAttribute("clip-path", `url(#${fogInnerClipId})`)'), "fog mask must be clipped inside hidden cells");
+expect(fogMaskSource.includes('fogEdge.appendChild(shapeUse)') && !fogMaskSource.includes("function edgeUses(") && fogMaskSource.includes('coverPath.setAttribute("d", fogOutline)'), "fog must conceal all hidden artwork with an opaque mask and cover");
 
 // Imported SVG backgrounds and letter givens must preserve source fidelity.
 // Outside-grid artwork/clues are features of the source format, not special cases.

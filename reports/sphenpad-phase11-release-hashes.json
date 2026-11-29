@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-25T15:48:23.727Z",
+  "generatedAt": "2026-11-29T15:36:24.928Z",
   "phase": "11L",
   "target": "SphenPad Phase 11 / SudokuMaker creator parity on pinned SudokuPad 0.612.0",
   "productionInputs": [
@@ -50,13 +50,13 @@
     },
     {
       "path": "public/archive/archive-manifest.json",
-      "bytes": 4424389,
-      "sha256": "a3debd5d825e2914188159b4e1f2914f226b19b241401cdd6872417d1a506fb6"
+      "bytes": 4436788,
+      "sha256": "6f3e199dc0a34e0abfc32e6a6c73aa1a7e2d934b4a1cf261e01a5c0ba1845c6a"
     },
     {
       "path": "public/archive/payload-attempts.json",
       "bytes": 88910,
-      "sha256": "796d26afe9dd1abdc854aa8fc46ece64ac45ecd1839b6c9fab9f9fd59b9d3d78"
+      "sha256": "2155cf8c19a726acd98054e1ab184741e09355e1942e3434bcdf0de09a536f1b"
     },
     {
       "path": "public/archive/puzzles/00r3q84657.json",
@@ -267,6 +267,11 @@
       "path": "public/archive/puzzles/0xz9ur1emo.json",
       "bytes": 1264,
       "sha256": "998ff727a6207810a632bbfa20538372344e92f20e3020e79929056282681157"
+    },
+    {
+      "path": "public/archive/puzzles/0y1i01qaay.json",
+      "bytes": 28447,
+      "sha256": "b3537ce9327c48caafddcb05a47b6644736db1caa0710c928ab314ae9f57723c"
     },
     {
       "path": "public/archive/puzzles/0yr8dzgjd8.json",
@@ -1282,6 +1287,11 @@
       "path": "public/archive/puzzles/3nkifpknc6.json",
       "bytes": 4563,
       "sha256": "e6a01f3773df99069821f1853a94f15170279409530e23649ebacbb9202fae93"
+    },
+    {
+      "path": "public/archive/puzzles/3o8j3x2kzc.json",
+      "bytes": 1080,
+      "sha256": "90ca866e547ded86b9124817c129742f53cb8ea439d824276f2ed53cdcc24e1a"
     },
     {
       "path": "public/archive/puzzles/3p3nivu3o6.json",
@@ -2669,6 +2679,11 @@
       "sha256": "2aa9a253bfd6f331cac5cd9b1fcb4e1b014c8a7da1f5621ee335b7e7fb252601"
     },
     {
+      "path": "public/archive/puzzles/7v57yvn5vf.json",
+      "bytes": 1411,
+      "sha256": "7571967b9dc587d3dd52809249cb3bc4c4b5f1ad88e3891d13654914fbf96462"
+    },
+    {
       "path": "public/archive/puzzles/7v7lat2oxd.json",
       "bytes": 2816,
       "sha256": "2a2903bf1067262905738e8207a8995e96dc7ba1233c7ba86301f8213b801d6c"
@@ -2877,6 +2892,11 @@
       "path": "public/archive/puzzles/8jf1461dp3.json",
       "bytes": 2815,
       "sha256": "28b21392651f3a6fa1c824021a96c4da8bc3ad1d04d04bce2a6ccd19209fdaf4"
+    },
+    {
+      "path": "public/archive/puzzles/8jw0ajjwhi.json",
+      "bytes": 2103,
+      "sha256": "ac16e0130de0aa5b5e0d04bbe40738e52ebfdbdbe30729cfba5e6e6be861d30e"
     },
     {
       "path": "public/archive/puzzles/8kw6qfv8ku.json",
@@ -4044,6 +4064,11 @@
       "sha256": "08ba9e7cef7efe885da663a9e2f475b97bf872d979390940041286f7f636fbfe"
     },
     {
+      "path": "public/archive/puzzles/bnynpr8379.json",
+      "bytes": 2551,
+      "sha256": "d027c5ab4cc51caa8c29216311200d6e5171373c101e00ee4e415930355ac7b0"
+    },
+    {
       "path": "public/archive/puzzles/bo3con7363.json",
       "bytes": 4563,
       "sha256": "5a7fa11be289b43b02b84d3c28b9bd83d24202d4c9fe84e5fe1153a1317a20f9"
@@ -4604,6 +4629,11 @@
       "sha256": "92602ad376433956d9b4ab347b307ee4d92d2e6b432fa38fd5138b08e079a3ad"
     },
     {
+      "path": "public/archive/puzzles/d7vxzfherv.json",
+      "bytes": 3011,
+      "sha256": "e20bf38b376657dfd81776774c82eba57bf7b97848f5689da34f345b71e841cb"
+    },
+    {
       "path": "public/archive/puzzles/d7x6vy9n5s.json",
       "bytes": 1591,
       "sha256": "96ede2d7d9b6ab4d395d38aba0f23bad160f7162ac4bb0cd0944df0e4cdf2f2b"
@@ -4777,6 +4807,11 @@
       "path": "public/archive/puzzles/dLgJ4RDG3j.json",
       "bytes": 1515,
       "sha256": "f257cb5f2910d2e9c47831ea114d238fb50e9646cea3ba16c786932872590c3d"
+    },
+    {
+      "path": "public/archive/puzzles/dm4scwn2fz.json",
+      "bytes": 1056,
+      "sha256": "3e9d58c3e4b91e0da338c4d192b879cc0fc5a686d3fd3a9511eadc6f0d29cc71"
     },
     {
       "path": "public/archive/puzzles/DmdGJNbj22.json",
@@ -5629,6 +5664,11 @@
       "sha256": "12f0f970ccf3e84b091dcdda60f8612f927e5a057826631e98bb8190acda8745"
     },
     {
+      "path": "public/archive/puzzles/fpuzN4IgzglgXgpiBcBGArAGhAFwhgNneIAygK4DmxATsQAQDCAFgIYD2Y1AIjAMbMB2YGKlyx8Q6RsQz1mFBCACyjKdQAKMAczEgqeMDAxyAFACEYAMxkxqAxhSy9SqaqWbUMrgDpF990mC_UhqQwttQQPLwAlNSMvAAmbpS81MxmZtRetHxmOOEYdPTcANYwFF6RHr.json",
+      "bytes": 6320,
+      "sha256": "249fed6f312a0bd5f5173577f536f2a4fc052aeee12ae4b09334eaa4c4d467dc"
+    },
+    {
       "path": "public/archive/puzzles/fpuzN4IgzglgXgpiBcBGATAGhAFwhgNneIAsjAE4kCeABAMICGAtjDpRgPaUCarArgIQjpa3DAAtWJBCAAKtAHajStASBLc8YGBkkBJMjADma2iQD0JAxFazKlMNwAmrANbdKq9ZVoAHLznIA6SgAVERhPc0oAFkoANgAPGMp9Egh7MEoACg0vY1oMGHtKACMqBUoAY1.json",
       "bytes": 13232,
       "sha256": "5e83c9c0b84371b10195596e256aa28464710bda146c6cb389e27ea12dcc4416"
@@ -6402,6 +6442,11 @@
       "path": "public/archive/puzzles/Gg2pBG4hQD.json",
       "bytes": 844,
       "sha256": "782c87550892ec66044a754af64063a904ce22b42f9e16f1c88aa76d2bfbe02b"
+    },
+    {
+      "path": "public/archive/puzzles/gg3jmhuwel.json",
+      "bytes": 10955,
+      "sha256": "9a5ce00e60f975f6f42abc7756e1145768540f2aebc0c5be067c45628c77c511"
     },
     {
       "path": "public/archive/puzzles/ggnPfBHNrT.json",
@@ -8259,6 +8304,11 @@
       "sha256": "6cdd6e77a184176f770fa4efbe914f356e1bc64aa834929bdfeb965366227036"
     },
     {
+      "path": "public/archive/puzzles/mdp_going-up.json",
+      "bytes": 2063,
+      "sha256": "d172466454a6db18e0588331d7b3819c7cd6dc0159d198775b5feb9be281f195"
+    },
+    {
       "path": "public/archive/puzzles/mdphj3roxm.json",
       "bytes": 3543,
       "sha256": "9de2e645e8355dd57007fc3473afdefa373a5f50d81d1e3fda7b23df16b4ae66"
@@ -8867,6 +8917,11 @@
       "path": "public/archive/puzzles/nthjb6e7c0.json",
       "bytes": 3243,
       "sha256": "ceec90037c6fbd2f4f97ba592c6f898465c722798e2c2229252c3ba3c537228b"
+    },
+    {
+      "path": "public/archive/puzzles/ntlj2pjvpn.json",
+      "bytes": 1667,
+      "sha256": "deed04f1654db4a889bd51d9d5565ac22d66080e86aa988443a052100ee47859"
     },
     {
       "path": "public/archive/puzzles/ntqufgkvcx.json",
@@ -9619,6 +9674,11 @@
       "sha256": "9a559d0df0b4c930e652d87bd445c0f85437afa7adf6e7f4dcbebd0ad193694d"
     },
     {
+      "path": "public/archive/puzzles/q44lq4k6j3.json",
+      "bytes": 1667,
+      "sha256": "bb0ed38935afa8422013409c766305dbd587edb0e7e44618cf1d2e504b3507c8"
+    },
+    {
       "path": "public/archive/puzzles/q4ysz7id1i.json",
       "bytes": 2455,
       "sha256": "ee369797850b94a0a6f5bf5686cf2778686cb9d05c1b2b0208a59014580d8491"
@@ -10062,6 +10122,11 @@
       "path": "public/archive/puzzles/r7eczqz83l.json",
       "bytes": 1915,
       "sha256": "0bffdb1a287eab353c0d235cdc3a45a11019d0794cd61f034ca64f95318fed36"
+    },
+    {
+      "path": "public/archive/puzzles/r7lkfjabab.json",
+      "bytes": 1508,
+      "sha256": "c3f565faa61a10521c02f029ded9b7b518f3c4c4a5f0a9cf9518d96bd8205417"
     },
     {
       "path": "public/archive/puzzles/r7nwd76xu3.json",
@@ -20209,6 +20274,11 @@
       "sha256": "45e13a28a0c21305ba5ecdd4952033431ddf4470d8c98629442c3104d8ed2b6a"
     },
     {
+      "path": "public/archive/puzzles/wc3wlqryel.json",
+      "bytes": 3299,
+      "sha256": "ace6ad3b4766c5617deada69ba9105be49b65193776820e0f888780393896f1e"
+    },
+    {
       "path": "public/archive/puzzles/wcq666h4y2.json",
       "bytes": 2847,
       "sha256": "1826829bf8e487942d2f780fbcc1b999df46cfdfa6d515185fcfe2c3029d6a30"
@@ -21074,6 +21144,11 @@
       "sha256": "a33abefc99a2d8335cc20c5318f156af03405cf5f89f4f673a0b341c375ba83d"
     },
     {
+      "path": "public/archive/puzzles/xei72tt12o.json",
+      "bytes": 2035,
+      "sha256": "8c3c3a1fd0465ab44e56dc901ce33672a45e1a9caa0e9073f3258cb210826562"
+    },
+    {
       "path": "public/archive/puzzles/xel56nrbmp.json",
       "bytes": 2755,
       "sha256": "7ffe3a8f769b192212ddcfcd9399420111bc07f5a47e926be0729eccf921cd12"
@@ -21860,13 +21935,13 @@
     },
     {
       "path": "public/archive/resolved-puzzle-links.json",
-      "bytes": 2395843,
-      "sha256": "f02e93f5a34ee896bb645d864a2f126ea5c584c9d0dd76129e943f2d7ad62b45"
+      "bytes": 2739155,
+      "sha256": "5c532042da5326460abf6aae9960046255635926fd66f3760d82eb4e78972a28"
     },
     {
       "path": "public/archive/youtube-description-index.json",
-      "bytes": 910844,
-      "sha256": "87cb075025d1752cedbd59e03d5f7315b4b5edfd0ff62feb7ef9d39e57514f6a"
+      "bytes": 912974,
+      "sha256": "fe251772862a332ad70d69eae3a4ebc0fcd41ba93ebb8af113c8aa5461c334af"
     },
     {
       "path": "public/assets/sudokupad-compatibility-manifest.json",
@@ -53420,8 +53495,8 @@
     },
     {
       "path": "src/sudokupad/fog/fogMasks.ts",
-      "bytes": 7697,
-      "sha256": "2a9cea4e9bbb6b604df1d69f05a23a2de2417bef6cf0fb51a8a304bd1ee0d050"
+      "bytes": 6467,
+      "sha256": "db42af16fc18dda43edcd82458a02241394a1ffc94960650d4b18ddac83e741a"
     },
     {
       "path": "src/sudokupad/fog/fogState.ts",
@@ -53645,8 +53720,8 @@
     },
     {
       "path": "src/ui/BoardInteractionLayer.tsx",
-      "bytes": 56719,
-      "sha256": "3b03931d865209eeb3aa49936502086d528c6e97b7853c67cc4cbda7c5fe0ffd"
+      "bytes": 57243,
+      "sha256": "6300bb65424b5af55457a90c25b03b4525ae3267b30feb63514faf516bc2fe95"
     },
     {
       "path": "src/ui/CheckAnswersOverlay.tsx",
@@ -53690,8 +53765,8 @@
     },
     {
       "path": "src/ui/GridCanvas.tsx",
-      "bytes": 21300,
-      "sha256": "ae3f320f2969fe7f575b70a40d2ab573fd26132a21e95862671bb0f3987bf687"
+      "bytes": 21399,
+      "sha256": "d72f2193b1326790bf234d448a44237611fc9af8f465a0ebf388f56739a39ba3"
     },
     {
       "path": "src/ui/icons.tsx",
@@ -53730,8 +53805,8 @@
     },
     {
       "path": "src/ui/playableGridPaper.ts",
-      "bytes": 5867,
-      "sha256": "d6a86727be55d5162c36d778b2c0ae722771c3a99a7a61c441150c75cc8132b7"
+      "bytes": 5933,
+      "sha256": "af62eaf82c3f9f676a0830dbdc82099ea1d80912e0484d17fa959dbd06ec20f4"
     },
     {
       "path": "src/ui/PopupMenuButton.tsx",
@@ -53765,8 +53840,8 @@
     },
     {
       "path": "src/ui/PuzzlePage.tsx",
-      "bytes": 121518,
-      "sha256": "6f16c8ab5206013803b1ad21fe1f858c0e082704549cba1bf909bb170e931cde"
+      "bytes": 124762,
+      "sha256": "6035f6dd59725c9eb63994e133293abd8ea6933121de5326836cdc5bc1e5b3a6"
     },
     {
       "path": "src/ui/SelectControl.tsx",
@@ -53989,13 +54064,13 @@
     },
     {
       "path": "dist/archive/archive-manifest.json",
-      "bytes": 4424389,
-      "sha256": "a3debd5d825e2914188159b4e1f2914f226b19b241401cdd6872417d1a506fb6"
+      "bytes": 4436788,
+      "sha256": "6f3e199dc0a34e0abfc32e6a6c73aa1a7e2d934b4a1cf261e01a5c0ba1845c6a"
     },
     {
       "path": "dist/archive/payload-attempts.json",
       "bytes": 88910,
-      "sha256": "796d26afe9dd1abdc854aa8fc46ece64ac45ecd1839b6c9fab9f9fd59b9d3d78"
+      "sha256": "2155cf8c19a726acd98054e1ab184741e09355e1942e3434bcdf0de09a536f1b"
     },
     {
       "path": "dist/archive/puzzles/00r3q84657.json",
@@ -54206,6 +54281,11 @@
       "path": "dist/archive/puzzles/0xz9ur1emo.json",
       "bytes": 1264,
       "sha256": "998ff727a6207810a632bbfa20538372344e92f20e3020e79929056282681157"
+    },
+    {
+      "path": "dist/archive/puzzles/0y1i01qaay.json",
+      "bytes": 28447,
+      "sha256": "b3537ce9327c48caafddcb05a47b6644736db1caa0710c928ab314ae9f57723c"
     },
     {
       "path": "dist/archive/puzzles/0yr8dzgjd8.json",
@@ -55221,6 +55301,11 @@
       "path": "dist/archive/puzzles/3nkifpknc6.json",
       "bytes": 4563,
       "sha256": "e6a01f3773df99069821f1853a94f15170279409530e23649ebacbb9202fae93"
+    },
+    {
+      "path": "dist/archive/puzzles/3o8j3x2kzc.json",
+      "bytes": 1080,
+      "sha256": "90ca866e547ded86b9124817c129742f53cb8ea439d824276f2ed53cdcc24e1a"
     },
     {
       "path": "dist/archive/puzzles/3p3nivu3o6.json",
@@ -56608,6 +56693,11 @@
       "sha256": "2aa9a253bfd6f331cac5cd9b1fcb4e1b014c8a7da1f5621ee335b7e7fb252601"
     },
     {
+      "path": "dist/archive/puzzles/7v57yvn5vf.json",
+      "bytes": 1411,
+      "sha256": "7571967b9dc587d3dd52809249cb3bc4c4b5f1ad88e3891d13654914fbf96462"
+    },
+    {
       "path": "dist/archive/puzzles/7v7lat2oxd.json",
       "bytes": 2816,
       "sha256": "2a2903bf1067262905738e8207a8995e96dc7ba1233c7ba86301f8213b801d6c"
@@ -56816,6 +56906,11 @@
       "path": "dist/archive/puzzles/8jf1461dp3.json",
       "bytes": 2815,
       "sha256": "28b21392651f3a6fa1c824021a96c4da8bc3ad1d04d04bce2a6ccd19209fdaf4"
+    },
+    {
+      "path": "dist/archive/puzzles/8jw0ajjwhi.json",
+      "bytes": 2103,
+      "sha256": "ac16e0130de0aa5b5e0d04bbe40738e52ebfdbdbe30729cfba5e6e6be861d30e"
     },
     {
       "path": "dist/archive/puzzles/8kw6qfv8ku.json",
@@ -57983,6 +58078,11 @@
       "sha256": "08ba9e7cef7efe885da663a9e2f475b97bf872d979390940041286f7f636fbfe"
     },
     {
+      "path": "dist/archive/puzzles/bnynpr8379.json",
+      "bytes": 2551,
+      "sha256": "d027c5ab4cc51caa8c29216311200d6e5171373c101e00ee4e415930355ac7b0"
+    },
+    {
       "path": "dist/archive/puzzles/bo3con7363.json",
       "bytes": 4563,
       "sha256": "5a7fa11be289b43b02b84d3c28b9bd83d24202d4c9fe84e5fe1153a1317a20f9"
@@ -58543,6 +58643,11 @@
       "sha256": "92602ad376433956d9b4ab347b307ee4d92d2e6b432fa38fd5138b08e079a3ad"
     },
     {
+      "path": "dist/archive/puzzles/d7vxzfherv.json",
+      "bytes": 3011,
+      "sha256": "e20bf38b376657dfd81776774c82eba57bf7b97848f5689da34f345b71e841cb"
+    },
+    {
       "path": "dist/archive/puzzles/d7x6vy9n5s.json",
       "bytes": 1591,
       "sha256": "96ede2d7d9b6ab4d395d38aba0f23bad160f7162ac4bb0cd0944df0e4cdf2f2b"
@@ -58716,6 +58821,11 @@
       "path": "dist/archive/puzzles/dLgJ4RDG3j.json",
       "bytes": 1515,
       "sha256": "f257cb5f2910d2e9c47831ea114d238fb50e9646cea3ba16c786932872590c3d"
+    },
+    {
+      "path": "dist/archive/puzzles/dm4scwn2fz.json",
+      "bytes": 1056,
+      "sha256": "3e9d58c3e4b91e0da338c4d192b879cc0fc5a686d3fd3a9511eadc6f0d29cc71"
     },
     {
       "path": "dist/archive/puzzles/DmdGJNbj22.json",
@@ -59568,6 +59678,11 @@
       "sha256": "12f0f970ccf3e84b091dcdda60f8612f927e5a057826631e98bb8190acda8745"
     },
     {
+      "path": "dist/archive/puzzles/fpuzN4IgzglgXgpiBcBGArAGhAFwhgNneIAygK4DmxATsQAQDCAFgIYD2Y1AIjAMbMB2YGKlyx8Q6RsQz1mFBCACyjKdQAKMAczEgqeMDAxyAFACEYAMxkxqAxhSy9SqaqWbUMrgDpF990mC_UhqQwttQQPLwAlNSMvAAmbpS81MxmZtRetHxmOOEYdPTcANYwFF6RHr.json",
+      "bytes": 6320,
+      "sha256": "249fed6f312a0bd5f5173577f536f2a4fc052aeee12ae4b09334eaa4c4d467dc"
+    },
+    {
       "path": "dist/archive/puzzles/fpuzN4IgzglgXgpiBcBGATAGhAFwhgNneIAsjAE4kCeABAMICGAtjDpRgPaUCarArgIQjpa3DAAtWJBCAAKtAHajStASBLc8YGBkkBJMjADma2iQD0JAxFazKlMNwAmrANbdKq9ZVoAHLznIA6SgAVERhPc0oAFkoANgAPGMp9Egh7MEoACg0vY1oMGHtKACMqBUoAY1.json",
       "bytes": 13232,
       "sha256": "5e83c9c0b84371b10195596e256aa28464710bda146c6cb389e27ea12dcc4416"
@@ -60341,6 +60456,11 @@
       "path": "dist/archive/puzzles/Gg2pBG4hQD.json",
       "bytes": 844,
       "sha256": "782c87550892ec66044a754af64063a904ce22b42f9e16f1c88aa76d2bfbe02b"
+    },
+    {
+      "path": "dist/archive/puzzles/gg3jmhuwel.json",
+      "bytes": 10955,
+      "sha256": "9a5ce00e60f975f6f42abc7756e1145768540f2aebc0c5be067c45628c77c511"
     },
     {
       "path": "dist/archive/puzzles/ggnPfBHNrT.json",
@@ -62198,6 +62318,11 @@
       "sha256": "6cdd6e77a184176f770fa4efbe914f356e1bc64aa834929bdfeb965366227036"
     },
     {
+      "path": "dist/archive/puzzles/mdp_going-up.json",
+      "bytes": 2063,
+      "sha256": "d172466454a6db18e0588331d7b3819c7cd6dc0159d198775b5feb9be281f195"
+    },
+    {
       "path": "dist/archive/puzzles/mdphj3roxm.json",
       "bytes": 3543,
       "sha256": "9de2e645e8355dd57007fc3473afdefa373a5f50d81d1e3fda7b23df16b4ae66"
@@ -62806,6 +62931,11 @@
       "path": "dist/archive/puzzles/nthjb6e7c0.json",
       "bytes": 3243,
       "sha256": "ceec90037c6fbd2f4f97ba592c6f898465c722798e2c2229252c3ba3c537228b"
+    },
+    {
+      "path": "dist/archive/puzzles/ntlj2pjvpn.json",
+      "bytes": 1667,
+      "sha256": "deed04f1654db4a889bd51d9d5565ac22d66080e86aa988443a052100ee47859"
     },
     {
       "path": "dist/archive/puzzles/ntqufgkvcx.json",
@@ -63558,6 +63688,11 @@
       "sha256": "9a559d0df0b4c930e652d87bd445c0f85437afa7adf6e7f4dcbebd0ad193694d"
     },
     {
+      "path": "dist/archive/puzzles/q44lq4k6j3.json",
+      "bytes": 1667,
+      "sha256": "bb0ed38935afa8422013409c766305dbd587edb0e7e44618cf1d2e504b3507c8"
+    },
+    {
       "path": "dist/archive/puzzles/q4ysz7id1i.json",
       "bytes": 2455,
       "sha256": "ee369797850b94a0a6f5bf5686cf2778686cb9d05c1b2b0208a59014580d8491"
@@ -64001,6 +64136,11 @@
       "path": "dist/archive/puzzles/r7eczqz83l.json",
       "bytes": 1915,
       "sha256": "0bffdb1a287eab353c0d235cdc3a45a11019d0794cd61f034ca64f95318fed36"
+    },
+    {
+      "path": "dist/archive/puzzles/r7lkfjabab.json",
+      "bytes": 1508,
+      "sha256": "c3f565faa61a10521c02f029ded9b7b518f3c4c4a5f0a9cf9518d96bd8205417"
     },
     {
       "path": "dist/archive/puzzles/r7nwd76xu3.json",
@@ -74148,6 +74288,11 @@
       "sha256": "45e13a28a0c21305ba5ecdd4952033431ddf4470d8c98629442c3104d8ed2b6a"
     },
     {
+      "path": "dist/archive/puzzles/wc3wlqryel.json",
+      "bytes": 3299,
+      "sha256": "ace6ad3b4766c5617deada69ba9105be49b65193776820e0f888780393896f1e"
+    },
+    {
       "path": "dist/archive/puzzles/wcq666h4y2.json",
       "bytes": 2847,
       "sha256": "1826829bf8e487942d2f780fbcc1b999df46cfdfa6d515185fcfe2c3029d6a30"
@@ -75013,6 +75158,11 @@
       "sha256": "a33abefc99a2d8335cc20c5318f156af03405cf5f89f4f673a0b341c375ba83d"
     },
     {
+      "path": "dist/archive/puzzles/xei72tt12o.json",
+      "bytes": 2035,
+      "sha256": "8c3c3a1fd0465ab44e56dc901ce33672a45e1a9caa0e9073f3258cb210826562"
+    },
+    {
       "path": "dist/archive/puzzles/xel56nrbmp.json",
       "bytes": 2755,
       "sha256": "7ffe3a8f769b192212ddcfcd9399420111bc07f5a47e926be0729eccf921cd12"
@@ -75799,13 +75949,18 @@
     },
     {
       "path": "dist/archive/resolved-puzzle-links.json",
-      "bytes": 2395843,
-      "sha256": "f02e93f5a34ee896bb645d864a2f126ea5c584c9d0dd76129e943f2d7ad62b45"
+      "bytes": 2739155,
+      "sha256": "5c532042da5326460abf6aae9960046255635926fd66f3760d82eb4e78972a28"
     },
     {
       "path": "dist/archive/youtube-description-index.json",
-      "bytes": 910844,
-      "sha256": "87cb075025d1752cedbd59e03d5f7315b4b5edfd0ff62feb7ef9d39e57514f6a"
+      "bytes": 912974,
+      "sha256": "fe251772862a332ad70d69eae3a4ebc0fcd41ba93ebb8af113c8aa5461c334af"
+    },
+    {
+      "path": "dist/assets/index-B3FpPXqo.js",
+      "bytes": 1188186,
+      "sha256": "7d407a60aea151dc113bea8aca516a1efb2c242d7bb6549008b269964784b535"
     },
     {
       "path": "dist/assets/index-Bks0kLu0.css",
@@ -75813,29 +75968,24 @@
       "sha256": "d167f36d027e4aae1afc6fa8bcec970421049d5cfc2d631c3afb20d12097354a"
     },
     {
-      "path": "dist/assets/index-CkNUrYhC.js",
-      "bytes": 1187162,
-      "sha256": "59360725dd9347cdd13e61e31b35a74dc0e6afb39910f69d45946ef83a3df69c"
-    },
-    {
-      "path": "dist/assets/persistence-D8sSDNJK.js",
+      "path": "dist/assets/persistence-Q_pJ2boZ.js",
       "bytes": 1788,
-      "sha256": "5ce2aee1377e0bd30bfaebb59af090a29a3d4049bad2b1ace201bc0c1b8847f4"
+      "sha256": "827b7e7a9caa15059467fa8037d42f67865151f3262265971b326beaabd39408"
     },
     {
-      "path": "dist/assets/PuzzleCreatorPage-BnPTiLFK.js",
+      "path": "dist/assets/PuzzleCreatorPage-BsWVQw4N.js",
       "bytes": 6161,
-      "sha256": "bd78da3e59bf27b23cf0f0ce3c80c6d08342bacffb44720eb9f736adb43359dd"
+      "sha256": "b3cd1836193af596ba40c795ab825aceb20ecc452f12da9b2b455c0028956344"
+    },
+    {
+      "path": "dist/assets/PuzzleEditorPage-Cf4zuNtn.js",
+      "bytes": 199584,
+      "sha256": "5c2e8bc69013fffff7077bf8d4acf5d1e66286b74a468438f38061f6845feff1"
     },
     {
       "path": "dist/assets/PuzzleEditorPage-DezS-PdD.css",
       "bytes": 6861,
       "sha256": "dcdaf422eac6236003683bcba23888070fe731c6a234a4a1921c587e293c9f03"
-    },
-    {
-      "path": "dist/assets/PuzzleEditorPage-vyXkKsJT.js",
-      "bytes": 199584,
-      "sha256": "cd13e28769e9e6281a24d1b25e4f564619a3da0c77ab361f73084e75614b8bf0"
     },
     {
       "path": "dist/assets/solver.worker-BxTSKx6e.js",
@@ -75855,7 +76005,7 @@
     {
       "path": "dist/index.html",
       "bytes": 2045,
-      "sha256": "29b595750d93552a89fb05c20fdbf6e5cb9cf36d0273c4aca763e3b788eefa1e"
+      "sha256": "16ca49ac1e97a5414ba25b84c0c27c18db2f45312adca3f90d43386928bd10d6"
     },
     {
       "path": "dist/lmg/lmg-manifest.json",
@@ -107049,5 +107199,5 @@
     }
   ],
   "bundleBuilt": true,
-  "releaseContentSha256": "f79991139830b23a30894d3bf619228d5d96c0e49f261fbf0322fad3344a85bb"
+  "releaseContentSha256": "27f39d00b52d32800f31976a6ef684b6f5fbc843988062e3b05437647339e38a"
 }

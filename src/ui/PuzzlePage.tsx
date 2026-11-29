@@ -202,7 +202,7 @@ function splitTrailingSelectionHistory(history: unknown[]): { substantive: unkno
 }
 
 function withTrailingSelectionHistoryEntry(history: unknown[], currentSelection: CellRC[], selection: CellRC[]): unknown[] {
-  const normalized = normalizeUndoSelectionHistory(history);
+  const normalized = history;
   const { substantive, selection: trailing } = splitTrailingSelectionHistory(normalized);
   const transition = trailing ? selectionOnlyTransition(trailing) : null;
   const prevSelection = transition?.prev ?? currentSelection;
@@ -552,13 +552,16 @@ export function PuzzlePage(props: { editor?: boolean }) {
   const [portraitVideoHeight, setPortraitVideoHeight] = useState<number | null>(null);
   const [portraitBoardHeight, setPortraitBoardHeight] = useState<number | null>(null);
   const [portraitControlsHeight, setPortraitControlsHeight] = useState<number | null>(null);
-  const [selectiveEraseMode, setSelectiveEraseMode] = useState(false);
+  const [selectiveEraseMode, setSelectiveEraseModeState] = useState(false);
+  const selectiveEraseModeRef = useRef(false);
   const [sideVideoWidth, setSideVideoWidth] = useState<number | null>(null);
   const tickRef = useRef<number | null>(null);
   const latestDataRef = useRef<PersistedPuzzle | null>(null);
   const backgroundProgressDirtyRef = useRef(false);
   const holdDelayRef = useRef<number | null>(null);
   const holdIntervalRef = useRef<number | null>(null);
+  const holdSaveTimerRef = useRef<number | null>(null);
+  const holdSyncPendingRef = useRef(false);
   const activeHoldRef = useRef<"undo" | "redo" | null>(null);
   const activeHoldKeyRef = useRef<"n" | "m" | null>(null);
   const selectModeHoldTimerRef = useRef<number | null>(null);
@@ -572,6 +575,11 @@ export function PuzzlePage(props: { editor?: boolean }) {
   const controlsResizeRef = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
   const sideVideoResizeRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
 
+  function setSelectiveEraseMode(value: boolean) {
+    selectiveEraseModeRef.current = value;
+    setSelectiveEraseModeState(value);
+  }
+
   function blurButtonAfterPointerUp(event: React.PointerEvent<HTMLDivElement>) {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -580,9 +588,10 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function onShellPointerDownCapture(event: React.PointerEvent<HTMLDivElement>) {
+    const data = latestDataRef.current;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (selectiveEraseMode && !target.closest(".panelTool1, .panelTool2, .panelTool3, .panelTool4, .panelTool5, .keyButtonBackspace")) {
+    if (selectiveEraseModeRef.current && !target.closest(".panelTool1, .panelTool2, .panelTool3, .panelTool4, .panelTool5, .keyButtonBackspace")) {
       setSelectiveEraseMode(false);
     }
     if (!data || data.progress.activeTool === "line" || data.progress.selection.length === 0) return;
@@ -786,6 +795,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
           ? { ...normalizedBase, progress: { ...normalizedBase.progress, paused: false } }
           : normalizedBase;
       if (cancelled) return;
+      latestDataRef.current = normalized;
       setData(normalized);
       setLoadedPuzzleKey(key);
       setPauseMenuOpen(editor || creatorPlaytest ? false : Boolean(normalized.progress.paused && normalized.progress.status !== "complete"));
@@ -800,11 +810,11 @@ export function PuzzlePage(props: { editor?: boolean }) {
       if (requestedCreatorPlaytest) return;
       const local = await getPuzzle(key);
       if (cancelledRef.current || !local) return;
-      const normalizedBase = normalizeSelectionHistories(normalizePersistedDefinition({ ...local, progress: normalizeProgress(local.progress) }));
       const active = latestDataRef.current;
-      // A background refresh for any puzzle must not rewind an active solve
-      // while its newest edit is still being persisted.
-      if (active?.def.id === normalizedBase.def.id && active.updatedAt > normalizedBase.updatedAt) return;
+      // A background refresh must not rewind the active solve or device-local
+      // selection/tool state while its newest edit is still being persisted.
+      if (active?.def.id === local.def.id && active.updatedAt >= local.updatedAt) return;
+      const normalizedBase = normalizeSelectionHistories(normalizePersistedDefinition({ ...local, progress: normalizeProgress(local.progress) }));
       const currentSelection = active?.progress.selection;
       const withLocalSelection = currentSelection
         ? { ...normalizedBase, progress: { ...normalizedBase.progress, selection: currentSelection } }
@@ -1086,6 +1096,13 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }, [data, key, editor, requestedCreatorPlaytest]);
 
   async function persist(next: PersistedPuzzle, sync = true) {
+    // A regular edit also saves any pending held-history change in its latest snapshot.
+    if (holdSaveTimerRef.current !== null) {
+      window.clearTimeout(holdSaveTimerRef.current);
+      holdSaveTimerRef.current = null;
+      sync = sync || holdSyncPendingRef.current;
+      holdSyncPendingRef.current = false;
+    }
     latestDataRef.current = next;
     setData(next);
     if (!requestedCreatorPlaytest) await upsertPuzzle(key, next, { sync });
@@ -1098,8 +1115,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
     if (current && !requestedCreatorPlaytest) void upsertPuzzle(key, current, { sync: false });
   }, [key, requestedCreatorPlaytest]);
 
-  useEffect(() => { latestDataRef.current = data; }, [data]);
-  const hasLoadedPuzzle = data !== null;
+  const hasLoadedPuzzle = data !== null && loadedPuzzleKey === key;
 
   useEffect(() => {
     if (editor || !hasLoadedPuzzle) return;
@@ -1242,15 +1258,14 @@ export function PuzzlePage(props: { editor?: boolean }) {
 
     nextProgress = maybePromoteToInProgress(nextProgress, { onEdit: recordHistory });
 
-    let nextUndo = normalizeUndoSelectionHistory(current.undo);
-    let nextRedo = normalizeRedoSelectionHistory(current.redo);
+    let nextUndo = current.undo;
+    let nextRedo = current.redo;
 
     if (recordHistory) {
       // Selection is not an undoable action. Drop the single trailing selection
       // snapshot before appending a substantive action so a selection-only entry
       // can never sit between two non-selection history entries.
-      nextUndo = splitTrailingSelectionHistory(nextUndo).substantive;
-      nextUndo.push({ patches: [...patches], selection: current.progress.selection });
+      nextUndo = [...splitTrailingSelectionHistory(nextUndo).substantive, { patches: [...patches], selection: current.progress.selection }];
       nextRedo = [];
     }
 
@@ -1284,11 +1299,35 @@ export function PuzzlePage(props: { editor?: boolean }) {
     applySessionPatches([p]);
   }
 
+  function updateSessionField<K extends keyof PuzzleProgress>(field: K, update: (value: PuzzleProgress[K]) => PuzzleProgress[K]) {
+    const current = latestDataRef.current;
+    if (current) pushSessionPatch(patchAt(current.progress, [field], update(current.progress[field])));
+  }
+
+  // Apply each history step immediately, but checkpoint a continuous hold at
+  // most once per 160ms instead of queueing a full IndexedDB clone every 40ms.
+  // Release, blur, page hide, route exit, or another edit flushes the last state.
+  function persistHistory(next: PersistedPuzzle, sync: boolean) {
+    if (!activeHoldRef.current) { void persist(next, sync); return; }
+    latestDataRef.current = next;
+    setData(next);
+    holdSyncPendingRef.current ||= sync;
+    if (holdSaveTimerRef.current === null) {
+      holdSaveTimerRef.current = window.setTimeout(flushHeldHistory, 160);
+    }
+  }
+
+  function flushHeldHistory() {
+    if (holdSaveTimerRef.current === null) return;
+    const current = latestDataRef.current;
+    if (current) void persist(current, holdSyncPendingRef.current);
+  }
+
   function undo() {
     const current = latestDataRef.current;
     if (!current) return;
-    const normalizedUndo = normalizeUndoSelectionHistory(current.undo);
-    const normalizedRedo = normalizeRedoSelectionHistory(current.redo);
+    const normalizedUndo = current.undo;
+    const normalizedRedo = current.redo;
     const undoParts = splitTrailingSelectionHistory(normalizedUndo);
     if (!undoParts.substantive.length) return;
 
@@ -1315,20 +1354,20 @@ export function PuzzlePage(props: { editor?: boolean }) {
       ...(terminalSelection ? [terminalSelection] : []),
     ];
 
-    void persist({
+    persistHistory({
       ...current,
       progress: nextProgress,
       undo: undoParts.substantive.slice(0, -1),
       redo: nextRedo,
-      updatedAt: Date.now(),
+      updatedAt: Math.max(Date.now(), current.updatedAt + 1),
     }, true);
   }
 
   function redo() {
     const current = latestDataRef.current;
     if (!current) return;
-    const normalizedUndo = normalizeUndoSelectionHistory(current.undo);
-    const normalizedRedo = normalizeRedoSelectionHistory(current.redo);
+    const normalizedUndo = current.undo;
+    const normalizedRedo = current.redo;
     const redoParts = splitTrailingSelectionHistory(normalizedRedo);
 
     // Redo substantive actions first. The optional selection-only snapshot is a
@@ -1340,7 +1379,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
       for (const patch of historyEntry.patches) nextProgress = applyPatchShared(nextProgress, patch);
       if (historyEntry.selection) nextProgress = { ...nextProgress, selection: historyEntry.selection };
       const undoSubstantive = splitTrailingSelectionHistory(normalizedUndo).substantive;
-      void persist({
+      persistHistory({
         ...current,
         progress: nextProgress,
         undo: [...undoSubstantive, historyEntry],
@@ -1348,7 +1387,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
           ...redoParts.substantive.slice(0, -1),
           ...(redoParts.selection ? [redoParts.selection] : []),
         ],
-        updatedAt: Date.now(),
+        updatedAt: Math.max(Date.now(), current.updatedAt + 1),
       }, true);
       return;
     }
@@ -1361,7 +1400,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const nextUndo = sameSelection(current.progress.selection, nextSelection)
       ? undoSubstantive
       : [...undoSubstantive, makeSelectionHistoryEntry(current.progress.selection, nextSelection)];
-    void persist({
+    persistHistory({
       ...current,
       progress: { ...current.progress, selection: nextSelection },
       undo: nextUndo,
@@ -1386,6 +1425,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
     }
     activeHoldRef.current = null;
     activeHoldKeyRef.current = null;
+    flushHeldHistory();
   }
 
   function runHoldAction(kind: "undo" | "redo") {
@@ -1401,17 +1441,18 @@ export function PuzzlePage(props: { editor?: boolean }) {
 
     runHoldAction(kind);
     holdDelayRef.current = window.setTimeout(() => {
-      holdIntervalRef.current = window.setInterval(() => runHoldAction(kind), 70);
-    }, 260);
+      runHoldAction(kind);
+      holdIntervalRef.current = window.setInterval(() => runHoldAction(kind), 40);
+    }, 180);
   }
 
   function setSelection(sel: CellRC[]) {
     const current = latestDataRef.current;
     if (!current || current.progress.activeTool === "line" || sameSelection(current.progress.selection, sel)) return;
-    const normalizedRedo = normalizeRedoSelectionHistory(current.redo);
+    const normalizedRedo = current.redo;
     const redoParts = splitTrailingSelectionHistory(normalizedRedo);
     const nextUndo = redoParts.substantive.length
-      ? splitTrailingSelectionHistory(normalizeUndoSelectionHistory(current.undo)).substantive
+      ? splitTrailingSelectionHistory(current.undo).substantive
       : withTrailingSelectionHistoryEntry(current.undo, current.progress.selection, sel);
     // While substantive redo actions remain, the one terminal selection snapshot
     // is frozen: it represents the selection that existed before Undo began.
@@ -1432,16 +1473,19 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function setSelectionMode(multiSelect: boolean) {
+    const data = latestDataRef.current;
     if (!data || data.progress.multiSelect === multiSelect) return;
     pushSessionPatch(patchAt(data.progress, ["multiSelect"], multiSelect));
   }
 
   function toggleSelectionMode() {
+    const data = latestDataRef.current;
     if (!data) return;
     setSelectionMode(!data.progress.multiSelect);
   }
 
   function selectAllCells() {
+    const data = latestDataRef.current;
     if (!data || data.progress.activeTool === "line") return;
     const rows = data.progress.cells.length;
     const cols = data.progress.cells[0]?.length ?? 0;
@@ -1504,6 +1548,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
       };
 
       if (!requestedCreatorPlaytest) await upsertPuzzle(key, nextData);
+      latestDataRef.current = nextData;
       setData(nextData);
       setBoardReloadNonce((current) => current + 1);
       setCompletionOpen(false);
@@ -1612,6 +1657,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function startOrResume() {
+    const data = latestDataRef.current;
     if (!data) return;
     if (!data.progress.startedAt) {
       applyPatches([
@@ -1676,6 +1722,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function onPausePlayClick() {
+    const data = latestDataRef.current;
     if (!data) return;
     if (data.progress.status === "complete") {
       setPauseMenuOpen(true);
@@ -1690,6 +1737,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function onCheckAnswers() {
+    const data = latestDataRef.current;
     if (!data) return;
     const { cells } = data.progress;
     const solution = puzzleSolution(data.def);
@@ -1743,6 +1791,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function setActiveTool(tool: PuzzleProgress["activeTool"]) {
+    const data = latestDataRef.current;
     if (!data || data.progress.activeTool === tool) return;
     const patches: Patch[] = [patchAt(data.progress, ["activeTool"], tool)];
     if (tool === "value") patches.push(patchAt(data.progress, ["entryMode"], "value"));
@@ -1890,6 +1939,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function clearLineToolSelection() {
+    const data = latestDataRef.current;
     if (!data || data.progress.activeTool !== "line" || !data.progress.selection.length) return;
     pushSessionPatch(patchAt(data.progress, ["selection"], []));
   }
@@ -1963,6 +2013,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function clearSelectedTool(tool: PuzzleProgress["activeTool"]) {
+    const data = latestDataRef.current;
     if (data) {
       // The line tool hides selection; use the selection stored when it was activated.
       const selection = data.progress.selection.length
@@ -1975,7 +2026,8 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function handleBackspace() {
-    if (selectiveEraseMode) {
+    const data = latestDataRef.current;
+    if (selectiveEraseModeRef.current) {
       setSelectiveEraseMode(false);
       return;
     }
@@ -1997,6 +2049,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function onLineTapCell(rc: CellRC) {
+    const data = latestDataRef.current;
     if (!data) return;
     const idx = data.progress.lineCenterMarks.findIndex((m) => m.rc.r === rc.r && m.rc.c === rc.c);
     if (idx < 0) {
@@ -2016,6 +2069,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   }
 
   function onLineTapEdge(a: CellRC, b: CellRC) {
+    const data = latestDataRef.current;
     if (!data) return;
     const key = segKey(a, b);
     const idx = data.progress.lineEdgeMarks.findIndex((m) => segKey(m.a, m.b) === key);
@@ -2033,6 +2087,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
     resolvedKind: "center" | "edge",
     action: "draw" | "erase"
   ) {
+    const data = latestDataRef.current;
     if (!data || segmentsInput.length < 1) return;
     const segments = segmentsInput.filter((seg) => {
       const dr = Math.abs(seg.a.r - seg.b.r);
@@ -2104,6 +2159,8 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const solved = isSolved(data.progress, puzzleSolution(data.def));
     if (!solved || data.progress.status === "complete") return;
     queueMicrotask(() => {
+      const data = latestDataRef.current;
+      if (!data || data.progress.status === "complete" || !isSolved(data.progress, puzzleSolution(data.def))) return;
       applyPatches([
         patchAt(data.progress, ["status"], "complete"),
         patchAt(data.progress, ["paused"], true),
@@ -2146,7 +2203,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
       return null;
     };
 
-    const selectionSet = () => new Set((data?.progress.selection ?? []).map(rcKey));
+    const selectionSet = () => new Set((latestDataRef.current?.progress.selection ?? []).map(rcKey));
     const inTextInput = (el: EventTarget | null) => {
       const node = el as HTMLElement | null;
       if (!node) return false;
@@ -2155,6 +2212,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
     };
 
     const moveSelection = (dr: number, dc: number, extend: boolean) => {
+      const data = latestDataRef.current;
       if (!data) return;
       const rows = data.progress.cells.length;
       const cols = data.progress.cells[0]?.length ?? 0;
@@ -2176,6 +2234,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
     };
 
     const cycleTool = (direction: 1 | -1) => {
+      const data = latestDataRef.current;
       if (!data) return;
       const idx = toolCycle.indexOf(data.progress.activeTool);
       const next = toolCycle[(idx + direction + toolCycle.length) % toolCycle.length];
@@ -2183,12 +2242,13 @@ export function PuzzlePage(props: { editor?: boolean }) {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (inTextInput(e.target)) return;
+      const data = latestDataRef.current;
+      if (loadedPuzzleKey !== key || !data || inTextInput(e.target)) return;
       const k = e.key.toLowerCase();
 
       if (!e.altKey && !e.ctrlKey && !e.metaKey && (k === "n" || k === "m")) {
         e.preventDefault();
-        startHoldRepeat(k === "n" ? "undo" : "redo", k as "n" | "m");
+        if (!e.repeat) startHoldRepeat(k === "n" ? "undo" : "redo", k as "n" | "m");
         return;
       }
 
@@ -2243,7 +2303,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
         return;
       }
 
-      if (!e.altKey && !e.metaKey && (k === " " || k === "pagedown")) {
+      if (!e.altKey && !e.metaKey && !e.ctrlKey && (k === " " || k === "pagedown")) {
         e.preventDefault();
         cycleTool(1);
         return;
@@ -2376,9 +2436,18 @@ export function PuzzlePage(props: { editor?: boolean }) {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [applyDigit, data, handleBackspace, setActiveTool, setSelection, startHoldRepeat]);
+  }, [applyDigit, data, handleBackspace, setActiveTool, setSelection, startHoldRepeat, loadedPuzzleKey, key]);
 
-  useEffect(() => () => stopHoldRepeat(), []);
+  useEffect(() => {
+    const onVisibility = () => { if (document.visibilityState === "hidden") stopHoldRepeat(); };
+    window.addEventListener("pagehide", stopHoldRepeat);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", stopHoldRepeat);
+      document.removeEventListener("visibilitychange", onVisibility);
+      stopHoldRepeat();
+    };
+  }, [key, requestedCreatorPlaytest]);
 
   if (!data || loadedPuzzleKey !== key) return (
     <div className="shell puzzleShell" data-layout-mode={viewportLayoutKind}>
@@ -2410,6 +2479,8 @@ export function PuzzlePage(props: { editor?: boolean }) {
   );
 
   const handleVideoProgress = (seconds: number) => {
+    const data = latestDataRef.current;
+    if (!data) return;
     const rounded = Math.max(0, Math.floor(seconds));
     const current = Math.max(0, Math.floor(data.progress.videoResumeSeconds ?? 0));
     if (Math.abs(rounded - current) < 1) return;
@@ -2573,8 +2644,10 @@ export function PuzzlePage(props: { editor?: boolean }) {
                 key={`puzzle-grid-${boardReloadNonce}-${videoLayoutOn ? 1 : 0}-${videoViewportMode}`}
                 def={data.def}
                 progress={data.progress}
+                getCurrentProgress={() => latestDataRef.current?.progress ?? data.progress}
                 onSelection={setSelection}
                 onNonCellPointerDown={() => {
+                  const data = latestDataRef.current;
                   if (!data || data.progress.activeTool === "line" || data.progress.selection.length === 0) return;
                   setSelection([]);
                 }}
@@ -2600,7 +2673,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
             <div className="card controlStack mobileControlPanel">
               <button
                 className="btn panelBtn panelUndo"
-                onPointerDown={() => startHoldRepeat("undo")}
+                onPointerDown={(event) => { if (event.button === 0) startHoldRepeat("undo"); }}
+                onClick={(event) => { if (event.detail === 0) undoRef.current(); }}
+                onContextMenu={(event) => event.preventDefault()}
                 onPointerUp={stopHoldRepeat}
                 onPointerLeave={stopHoldRepeat}
                 onPointerCancel={stopHoldRepeat}
@@ -2610,7 +2685,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
               </button>
               <button
                 className="btn panelBtn panelRedo"
-                onPointerDown={() => startHoldRepeat("redo")}
+                onPointerDown={(event) => { if (event.button === 0) startHoldRepeat("redo"); }}
+                onClick={(event) => { if (event.detail === 0) redoRef.current(); }}
+                onContextMenu={(event) => event.preventDefault()}
                 onPointerUp={stopHoldRepeat}
                 onPointerLeave={stopHoldRepeat}
                 onPointerCancel={stopHoldRepeat}
@@ -2631,11 +2708,11 @@ export function PuzzlePage(props: { editor?: boolean }) {
                 <IconSelectMode multi={data.progress.multiSelect} />
               </button>
 
-              <button title={selectiveEraseMode ? "Clear big numbers from selected cells" : "Big numbers (Z)"} className={"btn panelBtn panelTool1" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "value" ? " primary" : "")} onClick={() => selectiveEraseMode ? clearSelectedTool("value") : setActiveTool("value")}><IconToolBig /></button>
-              <button title={selectiveEraseMode ? "Clear edge notes from selected cells" : "Edge notes (X)"} className={"btn panelBtn panelTool2" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "corner" ? " primary" : "")} onClick={() => selectiveEraseMode ? clearSelectedTool("corner") : setActiveTool("corner")}><IconToolCorner /></button>
-              <button title={selectiveEraseMode ? "Clear center notes from selected cells" : "Center notes (C)"} className={"btn panelBtn panelTool3" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "center" ? " primary" : "")} onClick={() => selectiveEraseMode ? clearSelectedTool("center") : setActiveTool("center")}><IconToolCenter /></button>
-              <button title={selectiveEraseMode ? "Clear highlight from selected cells" : "Highlight (V)"} className={"btn panelBtn panelTool4" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "highlight" ? " primary" : "")} onClick={() => selectiveEraseMode ? clearSelectedTool("highlight") : setActiveTool("highlight")}><IconToolHighlight /></button>
-              <button title={selectiveEraseMode ? "Clear line from selected cells" : "Line (B)"} className={"btn panelBtn panelTool5" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "line" ? " primary" : "")} onClick={() => selectiveEraseMode ? clearSelectedTool("line") : setActiveTool("line")}><IconToolLine /></button>
+              <button title={selectiveEraseMode ? "Clear big numbers from selected cells" : "Big numbers (Z)"} className={"btn panelBtn panelTool1" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "value" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("value") : setActiveTool("value")}><IconToolBig /></button>
+              <button title={selectiveEraseMode ? "Clear edge notes from selected cells" : "Edge notes (X)"} className={"btn panelBtn panelTool2" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "corner" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("corner") : setActiveTool("corner")}><IconToolCorner /></button>
+              <button title={selectiveEraseMode ? "Clear center notes from selected cells" : "Center notes (C)"} className={"btn panelBtn panelTool3" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "center" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("center") : setActiveTool("center")}><IconToolCenter /></button>
+              <button title={selectiveEraseMode ? "Clear highlight from selected cells" : "Highlight (V)"} className={"btn panelBtn panelTool4" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "highlight" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("highlight") : setActiveTool("highlight")}><IconToolHighlight /></button>
+              <button title={selectiveEraseMode ? "Clear line from selected cells" : "Line (B)"} className={"btn panelBtn panelTool5" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "line" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("line") : setActiveTool("line")}><IconToolLine /></button>
 
               <div className="panelMainGrid">
                 {(data.progress.activeTool === "value" || data.progress.activeTool === "center" || data.progress.activeTool === "corner") ? (
@@ -2647,11 +2724,8 @@ export function PuzzlePage(props: { editor?: boolean }) {
                     onDigitLongPress={selectMatchingCells}
                     onBackspace={handleBackspace}
                     onBackspaceLongPress={() => setSelectiveEraseMode(true)}
-                    onToggleAlphabet={() => pushSessionPatch(patchAt(data.progress, ["alphabetMode"], !data.progress.alphabetMode))}
-                    onCycleAlphabetPage={() => {
-                      const next = ((data.progress.alphabetPage + 1) % 3) as 0 | 1 | 2;
-                      pushSessionPatch(patchAt(data.progress, ["alphabetPage"], next));
-                    }}
+                    onToggleAlphabet={() => updateSessionField("alphabetMode", (value) => !value)}
+                    onCycleAlphabetPage={() => updateSessionField("alphabetPage", (value) => ((value + 1) % 3) as 0 | 1 | 2)}
                   />
                 ) : null}
 
@@ -2665,10 +2739,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
                     onWhite={() => applyHighlight(TRANSPARENT_HIGHLIGHT_COLOR)}
                     onBackspace={handleBackspace}
                     onBackspaceLongPress={() => setSelectiveEraseMode(true)}
-                    onFlipPalette={() => {
-                      const next = (data.progress.highlightPalettePage === 0 ? 1 : 0) as 0 | 1;
-                      pushSessionPatch(patchAt(data.progress, ["highlightPalettePage"], next));
-                    }}
+                    onFlipPalette={() => updateSessionField("highlightPalettePage", (value) => value === 0 ? 1 : 0)}
                   />
                 ) : null}
 
@@ -2679,9 +2750,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
                     progress={data.progress}
                     onBackspace={handleBackspace}
                     onBackspaceLongPress={() => setSelectiveEraseMode(true)}
-                    onColor={(c) => pushSessionPatch(patchAt(data.progress, ["linePaletteColor"], c))}
+                    onColor={(c) => updateSessionField("linePaletteColor", () => c)}
                     onColorLongPress={selectMatchingCells}
-                    onToggleDoubleLine={() => pushSessionPatch(patchAt(data.progress, ["lineDoubleMode"], !data.progress.lineDoubleMode))}
+                    onToggleDoubleLine={() => updateSessionField("lineDoubleMode", (value) => !value)}
                   />
                 ) : null}
               </div>

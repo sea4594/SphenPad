@@ -1,0 +1,99 @@
+// Exercise the actual solver handlers without allowing React to rerender between inputs.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+const root = path.join(__dirname, '..');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+const page = read('src/ui/PuzzlePage.tsx');
+const ast = ts.createSourceFile('PuzzlePage.tsx', page, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+function find(predicate, node = ast) {
+  if (predicate(node)) return node;
+  return ts.forEachChild(node, (child) => find(predicate, child));
+}
+const compile = (source) => ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+const extract = (name) => {
+  const fn = find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name);
+  assert.ok(fn, `Missing ${name}`);
+  return fn.getText(ast);
+};
+const names = ['rcKey', 'sameSelection', 'segKey', 'lineKindNamespace', 'segKeyWithKind', 'isPatchLike', 'toPatchEntry', 'normalizeSelection', 'toHistoryEntry', 'toHistorySelection', 'selectionOnlyTransition', 'isSelectionOnlyHistoryEntry', 'makeSelectionHistoryEntry', 'normalizeUndoSelectionHistory', 'normalizeRedoSelectionHistory', 'splitTrailingSelectionHistory', 'withTrailingSelectionHistoryEntry', 'normalizeSelectionHistories', 'symbolSortRank', 'compareSymbols', 'maybePromoteToInProgress', 'persist', 'applyPatches', 'pushPatch', 'applySessionPatches', 'pushSessionPatch', 'updateSessionField', 'persistHistory', 'flushHeldHistory', 'undo', 'redo', 'stopHoldRepeat', 'startHoldRepeat', 'runHoldAction', 'setSelection', 'setActiveTool', 'applyDigit', 'clearFeatureType', 'handleBackspace', 'onLineTapCell', 'onLineTapEdge', 'onLineStroke'];
+const keyboardEffect = find((node) => ts.isCallExpression(node) && node.expression.getText(ast) === 'useEffect' && node.arguments[0]?.getText(ast).includes('const toolCycle:'));
+assert.ok(keyboardEffect, 'Missing keyboard listener');
+const undoModule = { exports: {} };
+new Function('exports', compile(read('src/core/undo.ts')))(undoModule.exports);
+const makeCell = () => ({ notes: { center: new Set(), corner: new Set(), candidates: new Set() }, highlights: [] });
+const initial = { def: {}, updatedAt: 1, undo: [], redo: [], progress: {
+  cells: Array.from({ length: 2 }, () => Array.from({ length: 3 }, makeCell)), selection: [{ r: 0, c: 0 }], activeTool: 'value', entryMode: 'value', status: 'in_progress', paused: false, totalMillis: 0, multiSelect: false, alphabetMode: false, alphabetPage: 0, highlightPalettePage: 0, lines: [], lineCenterMarks: [], lineEdgeMarks: [], linePaletteColor: '#000000', lineDoubleMode: false,
+} };
+const ref = (current = null) => ({ current });
+const latestDataRef = ref(initial), undoRef = ref(), redoRef = ref();
+const writes = [], listeners = new Map(), timers = new Map();
+let timerId = 0, clock = 0;
+const schedule = (fn, delay, interval = false) => { const id = ++timerId; timers.set(id, { fn, delay, at: clock + delay, interval }); return id; };
+function advance(ms) {
+  const end = clock + ms;
+  while (true) {
+    const entry = [...timers.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+    if (!entry) break;
+    const [id, t] = entry; clock = t.at;
+    if (t.interval) t.at += t.delay; else timers.delete(id);
+    t.fn();
+  }
+  clock = end;
+}
+const scope = {
+  ...undoModule.exports, latestDataRef, undoRef, redoRef, data: initial, // intentionally stale render snapshot
+  key: 'test', loadedPuzzleKey: 'test', requestedCreatorPlaytest: false, editor: false,
+  setData: () => {}, upsertPuzzle: async (_, next, options) => { writes.push({ next, sync: options.sync }); },
+  setCompletionOpen: () => {}, setPauseMenuOpen: () => {}, isSolved: () => false, puzzleSolution: () => undefined,
+  selectiveEraseModeRef: ref(false), setSelectiveEraseMode: () => {}, AUTO_IN_PROGRESS_MILLIS: 5000,
+  holdDelayRef: ref(), holdIntervalRef: ref(), activeHoldRef: ref(), activeHoldKeyRef: ref(), holdSaveTimerRef: ref(), holdSyncPendingRef: ref(false),
+  window: { setTimeout: (f, ms) => schedule(f, ms), setInterval: (f, ms) => schedule(f, ms, true), clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id), addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: (name) => listeners.delete(name) },
+};
+const source = names.map(extract).join('\n') + '\nconst installKeyboard = ' + keyboardEffect.arguments[0].getText(ast) + ';';
+const api = new Function(...Object.keys(scope), `${compile(source)}\nreturn { ${names.join(',')}, installKeyboard };`)(...Object.values(scope));
+undoRef.current = api.undo; redoRef.current = api.redo; api.installKeyboard();
+const key = (key, extra = {}) => listeners.get('keydown')({ key, preventDefault() {}, ...extra });
+const up = (key) => listeners.get('keyup')({ key });
+const progress = () => latestDataRef.current.progress;
+key('c'); key('1'); key('2'); key('ArrowRight'); key('3'); key('x'); key('4'); key('ArrowRight'); key('z'); key('5'); key('ArrowDown'); key('6');
+assert.deepEqual([...progress().cells[0][0].notes.center], ['1','2']);
+assert.deepEqual([...progress().cells[0][1].notes.center], ['3']);
+assert.deepEqual([...progress().cells[0][1].notes.corner], ['4']);
+assert.equal(progress().cells[0][2].value, '5');
+assert.equal(progress().cells[1][2].value, '6');
+key('Backspace'); key('ArrowUp'); key('Backspace');
+assert.equal(progress().cells[1][2].value, undefined);
+assert.equal(progress().cells[0][2].value, undefined);
+key(' '); key(' '); key(' ', { ctrlKey: true });
+assert.equal(progress().activeTool, 'corner', 'rapid cycling must use latest tool');
+api.updateSessionField('alphabetMode', (value) => !value);
+api.updateSessionField('alphabetPage', (value) => (value + 1) % 3);
+api.updateSessionField('alphabetPage', (value) => (value + 1) % 3);
+key('1'); assert.ok(progress().cells[0][2].notes.corner.has('S'));
+api.setActiveTool('line');
+api.onLineTapCell({ r: 0, c: 0 }); api.onLineTapCell({ r: 0, c: 1 }); api.onLineTapCell({ r: 0, c: 0 });
+assert.equal(progress().lineCenterMarks.length, 2); assert.equal(progress().lineCenterMarks[0].kind, 'x');
+api.onLineTapEdge({r:0,c:0},{r:0,c:1}); api.onLineTapEdge({r:1,c:0},{r:1,c:1});
+assert.equal(progress().lineEdgeMarks.length, 2);
+api.onLineStroke([{a:{r:0,c:0},b:{r:0,c:1}}], 'center', 'draw'); api.onLineStroke([{a:{r:1,c:0},b:{r:1,c:1}}], 'center', 'draw');
+assert.equal(progress().lines.length, 2);
+api.setActiveTool('value'); api.setSelection([{r:1,c:1}]);
+for(let i = 0; i < 30; i++) api.applyDigit(String(i % 9 + 1));
+const before = latestDataRef.current, beforeWrites = writes.length;
+key('n'); advance(180 + 40 * 19); up('n');
+assert.equal(latestDataRef.current.undo.length, before.undo.length - 21, 'hold must apply all 21 history steps');
+assert.ok(writes.length - beforeWrites < 10, 'continuous hold must batch background saves');
+assert.equal(writes.at(-1).next, latestDataRef.current, 'release must save the final exact snapshot');
+assert.equal(writes.at(-1).sync, true);
+key('m'); advance(180 + 40 * 19); up('m');
+assert.equal(latestDataRef.current.undo.length, before.undo.length);
+assert.deepEqual(progress().cells, before.progress.cells, 'redo must recover every rapid edit');
+assert.ok(latestDataRef.current.updatedAt > before.updatedAt);
+const afterRelease = latestDataRef.current; advance(1000); assert.equal(latestDataRef.current, afterRelease, 'no extra history steps after release');
+key('n'); key('m'); key('n', { repeat: true }); up('m'); up('n');
+assert.deepEqual(progress().cells, before.progress.cells, 'native repeat must not hijack a newer hold');
+const paper = read('src/ui/playableGridPaper.ts');
+assert.match(paper, /insertBefore\(paper, svg\.querySelector\([^\n]+data-sphenpad-fog-root="cover"/);
+console.log('Rapid solver input: same-render keys, tool/selection changes, line edits, 21-step held undo/redo, and final sync passed');

@@ -47,6 +47,7 @@ function sceneProgressOnly(
 export interface GridCanvasProps {
   def: PuzzleDefinition;
   progress: PuzzleProgress;
+  getCurrentProgress?: () => PuzzleProgress;
   onSelection: (sel: CellRC[]) => void;
   onLineStroke: (segments: BoardLineSegment[], kind: BoardLineKind, action: "draw" | "erase") => void;
   onLineTapCell: (rc: CellRC) => void;
@@ -383,6 +384,7 @@ export function GridCanvas(props: GridCanvasProps) {
         rows={scene.rows}
         cols={scene.cols}
         progress={interactionProgress}
+        getCurrentProgress={props.getCurrentProgress}
         selectionColor={theme.selectionColor}
         selectionOutlineThickness={theme.selectionOutlineThickness}
         interactive={interactive}

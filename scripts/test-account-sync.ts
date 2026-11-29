@@ -128,6 +128,6 @@ assert.match(storageSource, /for \(const record of await db\.syncOutbox\.toArray
 assert.match(puzzlePageSource, /const current = latestDataRef\.current;[\s\S]*?await persist\(next, false\)/, "background metadata and import refresh must retain current progress");
 assert.doesNotMatch(puzzlePageSource, /setData\(next\);\s*await upsertPuzzle\(key, next\)/, "asynchronous metadata refresh must never write a stale snapshot");
 assert.match(puzzlePageSource, /function applyDigit\([\s\S]*?const current = latestDataRef\.current;/, "rapid pencil-mark inputs must read current progress");
-assert.match(puzzlePageSource, /if \(active\?\.def\.id === normalizedBase\.def\.id && active\.updatedAt > normalizedBase\.updatedAt\) return;/, "an async refresh cannot reset a newer edit");
+assert.match(puzzlePageSource, /if \(active\?\.def\.id === local\.def\.id && active\.updatedAt >= local\.updatedAt\) return;/, "an async refresh cannot reset newer edits or equal-timestamp local session state");
 assert.match(puzzlePageSource, /Math\.max\(Date\.now\(\), current\.updatedAt \+ 1\)/, "successive edits must have strictly increasing timestamps");
 console.log("Account sync regression checks passed.");

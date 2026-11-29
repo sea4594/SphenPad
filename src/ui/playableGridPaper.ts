@@ -17,7 +17,7 @@ export function applyPlayableGridPaper(svg: SVGSVGElement, rows: number, cols: n
   paper.setAttribute("width", String(cols * 64)); paper.setAttribute("height", String(rows * 64));
   paper.setAttribute("fill", "#fff"); paper.setAttribute("pointer-events", "none");
   paper.dataset.sphenpadGridPaper = "true";
-  svg.insertBefore(paper, background);
+  svg.insertBefore(paper, svg.querySelector(':scope > [data-sphenpad-fog-root="cover"]') ?? background);
 
   const changes: Array<() => void> = [];
   const defs = svg.querySelector<SVGDefsElement>(":scope > g.defs > defs");

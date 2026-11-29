@@ -1,10 +1,10 @@
-Phase 11 dependency-backed release gate — 2026-11-25T03:04:07Z
+Phase 11 dependency-backed release gate — 2026-11-29T15:35:42Z
 Node: v20.20.2
 npm: 10.8.2
 
 [1/11] Clean dependency install
 
-added 274 packages, and audited 275 packages in 5s
+added 274 packages, and audited 275 packages in 6s
 
 51 packages are looking for funding
   run `npm fund` for details
@@ -43,13 +43,17 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
    97:6  warning  React Hook useEffect has a missing dependency: 'positionMenu'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
   103:6  warning  React Hook useEffect has a missing dependency: 'positionMenu'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
+/Users/sea/Desktop/SphenPad/src/ui/PuzzleCreatorPage.tsx
+  81:28  warning  The ref value 'refreshRevisionRef.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'refreshRevisionRef.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
 /Users/sea/Desktop/SphenPad/src/ui/PuzzleEditorPage.tsx
-  2154:6  warning  React Hook useEffect has a missing dependency: 'selectedObjectIds'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+   572:83  warning  React Hook useMemo has a missing dependency: 'data'. Either include it or remove the dependency array                 react-hooks/exhaustive-deps
+  2174:6   warning  React Hook useEffect has a missing dependency: 'selectedObjectIds'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
 /Users/sea/Desktop/SphenPad/src/ui/SelectControl.tsx
   51:9  warning  The 'selectedValues' conditional could make the dependencies of useMemo Hook (at line 53) change on every render. Move it inside the useMemo callback. Alternatively, wrap the initialization of 'selectedValues' in its own useMemo() Hook  react-hooks/exhaustive-deps
 
-✖ 11 problems (0 errors, 11 warnings)
+✖ 13 problems (0 errors, 13 warnings)
 
 [4/11] Production build
 
@@ -61,20 +65,20 @@ transforming...
 ✓ 189 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                                2.05 kB │ gzip:   0.88 kB
-dist/assets/solver.worker-Bg2F71R1.js         64.41 kB
-dist/assets/PuzzleEditorPage-2n0BqNMu.css      3.33 kB │ gzip:   0.92 kB
+dist/index.html                                2.05 kB │ gzip:   0.89 kB
+dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
+dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
 dist/assets/index-Bks0kLu0.css               100.73 kB │ gzip:  17.18 kB
-dist/assets/persistence-D0aYSy0t.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-1N8d-KTQ.js      5.65 kB │ gzip:   1.96 kB
-dist/assets/PuzzleEditorPage-HYOidXot.js     214.10 kB │ gzip:  60.89 kB
-dist/assets/index-bcA5Su_I.js              1,173.36 kB │ gzip: 358.31 kB
+dist/assets/persistence-Q_pJ2boZ.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-BsWVQw4N.js      6.16 kB │ gzip:   2.20 kB
+dist/assets/PuzzleEditorPage-Cf4zuNtn.js     199.58 kB │ gzip:  57.33 kB
+dist/assets/index-B3FpPXqo.js              1,188.19 kB │ gzip: 362.64 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 5.06s
+✓ built in 4.92s
 [5/11] Complete Phase 11 creator regression matrix
 
 > sphenpad@0.0.0 test-creator-phase11
@@ -128,12 +132,14 @@ creator Phase 3 solver safety tests passed
 creator Phase 4 search/count/compare tests passed
 creator Phase 5 logical techniques, replay and soundness tests passed
 creator Phase 5 editor walkthrough integration checks passed
+creator post-audit variant deductions and soundness tests passed
 creator worker/solver tests passed
 
 > sphenpad@0.0.0 test-creator-interchange
 > tsx scripts/test-creator-interchange.ts
 
 creator Phase 10 import/export and portable sharing tests passed
+creator post-audit clone, circles, import and export parity tests passed
 creator interchange tests passed
 
 > sphenpad@0.0.0 test-creator-playtest
@@ -163,7 +169,9 @@ creator Phase 4 search/count/compare UI checks passed
 > tsx scripts/test-creator-phase11-release.ts && node scripts/test-creator-phase11-release-ui.mjs
 
 Phase 11 release parity audit passed: 47/47 upstream tools exercised (50 SphenPad mappings).
+creator Phase 12 stress passed: 320 constraints, 480 cosmetics, 801 objects; inventory 1.5ms
 Phase 11 release UI/workflow audit passed: 47/47 inventory rows exposed and critical workflows wired.
+creator UI hardening and worker message-flow checks passed
 
 > sphenpad@0.0.0 test-phase11-playtest-regressions
 > node scripts/test-phase11-playtest-regressions.mjs
@@ -171,6 +179,7 @@ Phase 11 release UI/workflow audit passed: 47/47 inventory rows exposed and crit
 Phase 11 playtest rendering/selection regression checks passed
 Cell matching: value/highlight/marks/line/multi-select and pointer-release regressions passed
 Creator gesture polish: hold preview, high-resolution line sweep, pan/pinch safeguards, perimeter outline, and duplicate markers passed
+Rapid solver input: same-render keys, tool/selection changes, line edits, 21-step held undo/redo, and final sync passed
 
 > sphenpad@0.0.0 test-phase11-reported-puzzles
 > tsx scripts/test-phase11-reported-puzzles.ts
@@ -192,7 +201,7 @@ Production smoke: PASS (2 built asset references checked)
 > sphenpad@0.0.0 verify-production-bundle-clean
 > node scripts/verify-production-bundle-clean.mjs
 
-Production bundle cleanliness: PASS (10615 files, no test/debug/conformance leakage)
+Production bundle cleanliness: PASS (10630 files, no test/debug/conformance leakage)
 [8/11] Built-app browser smoke
 
 > sphenpad@0.0.0 verify-production-browser
@@ -218,7 +227,7 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > sphenpad@0.0.0 write-phase11-release-hashes
 > node scripts/write-phase11-release-hashes.mjs
 
-Phase 11 release hash manifest: PASS (10765 production inputs, 24 creator tests, 10615 built files)
-releaseContentSha256=7f8da7c129331b2e55102fc4e36453b105d0cae541cfa4ff6450021c6ec618f9
+Phase 11 release hash manifest: PASS (10780 production inputs, 28 creator tests, 10630 built files)
+releaseContentSha256=27f39d00b52d32800f31976a6ef684b6f5fbc843988062e3b05437647339e38a
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

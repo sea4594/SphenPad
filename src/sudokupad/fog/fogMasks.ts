@@ -23,22 +23,6 @@ function outlinePath(scene: SudokuPadScene): string {
     .join(" ");
 }
 
-function edgeUses(fogShapeId: string, count = 4): SVGUseElement[] {
-  const result: SVGUseElement[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const p = (count - i) / count;
-    const edgeWidth = Math.round(p * ((CELL_SIZE * 2) * SUDOKUPAD_FOG_SIZE) * 10) / 10;
-    const p2 = 1 - (1 - p) * (1 - p);
-    const v = Math.round((SUDOKUPAD_FOG_DARK + (SUDOKUPAD_FOG_LIGHT - SUDOKUPAD_FOG_DARK) * p2) * 255);
-    const use = createSvgElement("use");
-    use.setAttribute("href", `#${fogShapeId}`);
-    use.setAttribute("stroke-width", `${edgeWidth}px`);
-    use.setAttribute("stroke", `rgb(${v},${v},${v})`);
-    result.push(use);
-  }
-  return result;
-}
-
 export function clearSudokuPadFogMasks(svg: SVGSVGElement): void {
   svg.querySelectorAll("[data-sphenpad-fog-root], #fog-defs, #fog-fogcover").forEach((elem) => elem.remove());
   SUDOKUPAD_FOGGED_LAYERS.forEach((id) => svg.querySelector(`#${id}`)?.removeAttribute("mask"));
@@ -87,8 +71,7 @@ export function applySudokuPadFogMasks(svg: SVGSVGElement, scene: SudokuPadScene
   const fadeIn = createSvgElement("g"); fadeIn.id = fogFadeInId; fadeIn.style.opacity = "1";
   fogShape.append(pathGroup, fadeOut, fadeIn);
 
-  // Keep the softened fog edge INSIDE hidden cells. Strokes drawn outside the
-  // fog path partially mask already-revealed artwork (notably exterior borders).
+  // Keep an opaque mask strictly inside the hidden region.
   const fogInnerClip = createSvgElement("clipPath");
   fogInnerClip.id = fogInnerClipId;
   fogInnerClip.setAttribute("clipPathUnits", "userSpaceOnUse");
@@ -99,7 +82,7 @@ export function applySudokuPadFogMasks(svg: SVGSVGElement, scene: SudokuPadScene
   fogEdge.dataset.sphenpadFogEdge = "true";
   fogEdge.setAttribute("clip-path", `url(#${fogInnerClipId})`);
   const shapeUse = createSvgElement("use"); shapeUse.setAttribute("href", `#${fogShapeId}`); fogEdge.appendChild(shapeUse);
-  edgeUses(fogShapeId).forEach((use) => fogEdge.appendChild(use));
+  // No luminance-gradient strokes: they exposed clues inside hidden cells.
 
   const maskFog = createSvgElement("mask");
   maskFog.id = fogMaskId;
@@ -117,22 +100,18 @@ export function applySudokuPadFogMasks(svg: SVGSVGElement, scene: SudokuPadScene
   maskLight.setAttribute("maskUnits", "userSpaceOnUse");
   maskLight.setAttribute("x", String(left)); maskLight.setAttribute("y", String(top));
   maskLight.setAttribute("width", String(width)); maskLight.setAttribute("height", String(height));
-  const lightWhite = white.cloneNode() as SVGRectElement;
-  const lightBlack = createSvgElement("rect");
-  lightBlack.classList.add("fog-mask-black");
-  lightBlack.setAttribute("x", String(left)); lightBlack.setAttribute("y", String(top)); lightBlack.setAttribute("width", String(width)); lightBlack.setAttribute("height", String(height));
-  lightBlack.setAttribute("mask", `url(#${fogMaskId})`);
-  maskLight.append(lightWhite, lightBlack);
+  const lightShape = createSvgElement("use");
+  lightShape.setAttribute("href", `#${fogShapeId}`);
+  lightShape.classList.add("fog-mask-white");
+  maskLight.append(lightShape);
   defs.append(maskFog, maskLight, fogShape, fogInnerClip, fogEdge);
 
   const cover = createSvgElement("g");
   cover.id = fogCoverId;
   cover.dataset.sphenpadFogRoot = "cover";
-  const coverRect = createSvgElement("rect");
-  coverRect.setAttribute("mask", `url(#${lightMaskId})`);
-  coverRect.setAttribute("x", "0"); coverRect.setAttribute("y", "0");
-  coverRect.setAttribute("width", String(scene.cols * CELL_SIZE)); coverRect.setAttribute("height", String(scene.rows * CELL_SIZE));
-  cover.appendChild(coverRect);
+  const coverPath = createSvgElement("path");
+  coverPath.setAttribute("d", fogOutline);
+  cover.appendChild(coverPath);
 
   svg.insertBefore(cover, svg.firstChild);
   svg.insertBefore(defs, svg.firstChild);

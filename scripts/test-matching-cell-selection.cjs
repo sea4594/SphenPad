@@ -163,7 +163,7 @@ function pointerUpCase({ lastTap, longPressTriggered, startedSelected = false })
   const scope = {
     dragRef, tapRef, progress: { activeTool: 'value', multiSelect: false }, interactive: true,
     clearLongPress: () => {}, setPreview: () => {}, setSelectionPreview: () => {},
-    props: { onDoubleCell: () => { matched++; events.push('match'); } },
+    props: { progress: { activeTool: 'value', multiSelect: false }, onDoubleCell: () => { matched++; events.push('match'); } },
     cellAt: () => ({ r: 0, c: 0 }), keyOf: (rc) => `${rc.r},${rc.c}`,
     rcFromKey: (key) => { const [r, c] = key.split(',').map(Number); return { r, c }; },
     previewSelection: () => {}, publishSelection: (selection) => { published.push(selection); events.push('publish'); },

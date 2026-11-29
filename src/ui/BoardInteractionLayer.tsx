@@ -100,6 +100,7 @@ export interface BoardInteractionLayerProps {
   rows: number;
   cols: number;
   progress: PuzzleProgress;
+  getCurrentProgress?: () => PuzzleProgress;
   selectionColor: SelectionColor;
   selectionOutlineThickness: SelectionOutlineThickness;
   interactive?: boolean;
@@ -357,6 +358,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   }
 
   function resolveLineKind(p: GridPoint): BoardLineKind {
+    const progress = props.getCurrentProgress?.() ?? props.progress;
     if (progress.linePaletteKind === "edge") return "edge";
     if (progress.linePaletteKind === "center") return "center";
     const dCenter = Math.hypot(p.fc - 0.5, p.fr - 0.5);
@@ -374,6 +376,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   }
 
   function segmentAction(segment: BoardLineSegment, kind: BoardLineKind): "draw" | "erase" {
+    const progress = props.getCurrentProgress?.() ?? props.progress;
     const colors = existingSegmentColors(progress, kind, segment);
     if (colors.includes(progress.linePaletteColor)) return "erase";
     return colors.length < (progress.lineDoubleMode ? 2 : 1) ? "draw" : "erase";
@@ -697,6 +700,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   }
 
   function onPointerDown(event: React.PointerEvent<SVGSVGElement>) {
+    const progress = props.getCurrentProgress?.() ?? props.progress;
     if (!interactive) return;
     clearLongPress();
     captureDragTransform();
@@ -817,6 +821,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   }
 
   function onPointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    const progress = props.getCurrentProgress?.() ?? props.progress;
     const drag = dragRef.current;
     if (!interactive || !drag) return;
     if (drag.creatorPathPointIndex !== undefined && drag.creatorEditPath) {
@@ -942,6 +947,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   }
 
   function onPointerUp(event: React.PointerEvent<SVGSVGElement>) {
+    const progress = props.getCurrentProgress?.() ?? props.progress;
     const drag = dragRef.current;
     if (!interactive || !drag) return;
     clearLongPress();
@@ -968,6 +974,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       dragRef.current = null; dragTransformRef.current = null; setPreview(null);
       return;
     }
+    if (props.getCurrentProgress && (event.clientX !== drag.lastClientX || event.clientY !== drag.lastClientY)) onPointerMove(event);
     if (progress.activeTool === "line") {
       const kind = drag.lineKind ?? "center";
       if (drag.moved && drag.segments.length && drag.lineAction) props.onLineStroke(drag.segments, kind, drag.lineAction);
