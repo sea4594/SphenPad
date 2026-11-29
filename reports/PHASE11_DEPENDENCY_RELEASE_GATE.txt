@@ -1,10 +1,10 @@
-Phase 11 dependency-backed release gate — 2026-11-29T15:52:10Z
+Phase 11 dependency-backed release gate — 2026-11-29T16:23:03Z
 Node: v20.20.2
 npm: 10.8.2
 
 [1/11] Clean dependency install
 
-added 274 packages, and audited 275 packages in 5s
+added 274 packages, and audited 275 packages in 7s
 
 51 packages are looking for funding
   run `npm fund` for details
@@ -36,6 +36,9 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
   157:9  warning  The 'setMode' function makes the dependencies of useMemo Hook (at line 235) change on every render. Move it inside the useMemo callback. Alternatively, wrap the definition of 'setMode' in its own useCallback() Hook    react-hooks/exhaustive-deps
   161:9  warning  The 'setColor' function makes the dependencies of useMemo Hook (at line 235) change on every render. Move it inside the useMemo callback. Alternatively, wrap the definition of 'setColor' in its own useCallback() Hook  react-hooks/exhaustive-deps
 
+/Users/sea/Desktop/SphenPad/src/ui/BoardInteractionLayer.tsx
+  173:6  warning  React Hook useLayoutEffect has a missing dependency: 'updateSolverLinePreview'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
 /Users/sea/Desktop/SphenPad/src/ui/CtCArchivePage.tsx
   651:6  warning  React Hook useEffect has a missing dependency: 'refreshRows'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
@@ -53,7 +56,7 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
 /Users/sea/Desktop/SphenPad/src/ui/SelectControl.tsx
   51:9  warning  The 'selectedValues' conditional could make the dependencies of useMemo Hook (at line 53) change on every render. Move it inside the useMemo callback. Alternatively, wrap the initialization of 'selectedValues' in its own useMemo() Hook  react-hooks/exhaustive-deps
 
-✖ 13 problems (0 errors, 13 warnings)
+✖ 14 problems (0 errors, 14 warnings)
 
 [4/11] Production build
 
@@ -62,23 +65,23 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
 
 vite v7.3.1 building client environment for production...
 transforming...
-✓ 189 modules transformed.
+✓ 190 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                                2.05 kB │ gzip:   0.89 kB
+dist/index.html                                2.05 kB │ gzip:   0.88 kB
 dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
 dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
 dist/assets/index-Bks0kLu0.css               100.73 kB │ gzip:  17.18 kB
-dist/assets/persistence-BCcXlT65.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-DJfA9kwV.js      6.16 kB │ gzip:   2.21 kB
-dist/assets/PuzzleEditorPage-DK5rx091.js     199.58 kB │ gzip:  57.33 kB
-dist/assets/index-C98wb6tQ.js              1,189.28 kB │ gzip: 362.97 kB
+dist/assets/persistence-CO_BQV6Q.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-DYsv0Rlg.js      6.16 kB │ gzip:   2.21 kB
+dist/assets/PuzzleEditorPage-C5GLbuMQ.js     199.58 kB │ gzip:  57.33 kB
+dist/assets/index-BFGw2yQB.js              1,190.52 kB │ gzip: 363.51 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 4.93s
+✓ built in 5.03s
 [5/11] Complete Phase 11 creator regression matrix
 
 > sphenpad@0.0.0 test-creator-phase11
@@ -180,6 +183,7 @@ Phase 11 playtest rendering/selection regression checks passed
 Cell matching: value/highlight/marks/line/multi-select and pointer-release regressions passed
 Creator gesture polish: hold preview, high-resolution line sweep, pan/pinch safeguards, perimeter outline, and duplicate markers passed
 Rapid solver input: same-render keys, tool/selection changes, line edits, 21-step held undo/redo, and final sync passed
+Solver line preview: synchronous draw/erase, unchanged SVG nodes, backtracking, coalesced turns, final sample, double lanes and one commit per stroke passed
 
 > sphenpad@0.0.0 test-phase11-reported-puzzles
 > tsx scripts/test-phase11-reported-puzzles.ts
@@ -227,7 +231,7 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > sphenpad@0.0.0 write-phase11-release-hashes
 > node scripts/write-phase11-release-hashes.mjs
 
-Phase 11 release hash manifest: PASS (10780 production inputs, 28 creator tests, 10630 built files)
-releaseContentSha256=a5a1fafac382c6cdf15cd8314fb2a5eae969ac59b53a113aaf0ecfaaa8bcee7f
+Phase 11 release hash manifest: PASS (10781 production inputs, 28 creator tests, 10630 built files)
+releaseContentSha256=1a679e6d6e28c911ea8271db48466af151f7d0390bccdaca2d9a27cd26bb2504
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mapForcedPortraitPoint, readForcedPortraitDirection } from "../app/forcedPortrait";
 import type { CellRC, PuzzleProgress } from "../core/model";
 import { SUDOKUPAD_CELL_SIZE } from "../sudokupad/types/scene";
 import { getCellOutline } from "../sudokupad/render/cellOutline";
-import { progressLines } from "../sudokupad/app/progressScene";
+import { indexSolverLineColors, paintSolverLinePreview, solverLinePreviewLines, type LineColorIndex } from "./solverLinePreview";
 import type { SelectionColor, SelectionOutlineThickness } from "../app/theme";
 
 export type BoardLineKind = "center" | "edge";
@@ -83,18 +83,6 @@ function parseViewBox(svg: SVGSVGElement | null): ViewBox {
   return { x: 0, y: 0, width: 64, height: 64 };
 }
 
-function existingSegmentColors(progress: PuzzleProgress, kind: BoardLineKind, segment: BoardLineSegment): string[] {
-  const key = segKey(segment.a, segment.b);
-  const colors: string[] = [];
-  for (const stroke of progress.lines ?? []) {
-    const strokeKind: BoardLineKind = stroke.kind === "edge" ? "edge" : "center";
-    if (strokeKind !== kind) continue;
-    if (!(stroke.segments ?? []).some((candidate) => segKey(candidate.a, candidate.b) === key)) continue;
-    if (!colors.includes(stroke.color)) colors.push(stroke.color);
-  }
-  return colors;
-}
-
 export interface BoardInteractionLayerProps {
   svg: SVGSVGElement | null;
   rows: number;
@@ -144,40 +132,48 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   const longPressRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [viewBox, setViewBox] = useState<ViewBox>(() => parseViewBox(svg));
   const [preview, setPreview] = useState<{ segments: BoardLineSegment[]; kind: BoardLineKind; action: "draw" | "erase" } | null>(null);
-  // During a stroke, replace the saved line layer with the full hypothetical
-  // result. This keeps removal and the two offset lanes visible immediately.
-  const previewLines = useMemo(() => {
-    if (!preview || !preview.segments.length || props.creatorPathDrawing) return null;
-    const keys = new Set(preview.segments.map((segment) => segKey(segment.a, segment.b)));
-    const matching = (kind: string) => (kind === "edge" ? "edge" : "center") === preview.kind;
-    const colors = new Map<string, string[]>();
-    for (const stroke of progress.lines ?? []) {
-      if (!matching(stroke.kind)) continue;
-      for (const segment of stroke.segments) {
-        const key = segKey(segment.a, segment.b), list = colors.get(key) ?? [];
-        if (!list.includes(stroke.color)) list.push(stroke.color);
-        colors.set(key, list);
-      }
-    }
-    const lines = preview.action === "erase"
-      ? progress.lines.map((stroke) => ({ ...stroke, segments: matching(stroke.kind) ? stroke.segments.filter((segment) => {
-        const key = segKey(segment.a, segment.b);
-        if (!keys.has(key)) return true;
-        const list = colors.get(key) ?? [];
-        return list.includes(progress.linePaletteColor) && stroke.color !== progress.linePaletteColor;
-      }) : stroke.segments })).filter((stroke) => stroke.segments.length > 0)
-      : [...progress.lines, { kind: preview.kind, color: progress.linePaletteColor, segments: preview.segments.filter((segment) => {
-        const list = colors.get(segKey(segment.a, segment.b)) ?? [];
-        return !list.includes(progress.linePaletteColor) && list.length < (progress.lineDoubleMode ? 2 : 1);
-      }) }].filter((stroke) => stroke.segments.length > 0);
-    return progressLines({ ...progress, lines });
-  }, [preview, progress, props.creatorPathDrawing]);
+  const linePreviewRef = useRef<SVGGElement | null>(null);
+  const lineColorIndexRef = useRef<{ lines: PuzzleProgress["lines"]; index: LineColorIndex } | null>(null);
+  const linePreviewActiveRef = useRef(false);
 
-  useEffect(() => {
-    if (!svg) return;
-    svg.classList.toggle("sphenpad-line-preview-active", previewLines !== null);
-    return () => svg.classList.remove("sphenpad-line-preview-active");
-  }, [svg, previewLines]);
+  function lineColorIndex(current: PuzzleProgress): LineColorIndex {
+    const cached = lineColorIndexRef.current;
+    if (cached?.lines === current.lines) return cached.index;
+    const index = indexSolverLineColors(current.lines);
+    lineColorIndexRef.current = { lines: current.lines, index };
+    return index;
+  }
+
+  function clearSolverLinePreview() {
+    if (!linePreviewActiveRef.current) return;
+    linePreviewRef.current?.replaceChildren();
+    svg?.classList.remove("sphenpad-line-preview-active");
+    linePreviewActiveRef.current = false;
+  }
+
+  function updateSolverLinePreview(drag: DragState) {
+    const group = linePreviewRef.current;
+    if (!group || !svg || !drag.lineKind || !drag.lineAction || !drag.segments.length) {
+      clearSolverLinePreview();
+      return;
+    }
+    const current = props.getCurrentProgress?.() ?? props.progress;
+    paintSolverLinePreview(group, solverLinePreviewLines(current, drag.segments, drag.lineKind, drag.lineAction, lineColorIndex(current)));
+    // Paint the replacement and hide the saved paths in the same task; no
+    // React render, passive effect, timer or save is on the gesture's hot path.
+    if (!svg.classList.contains("sphenpad-line-preview-active")) svg.classList.add("sphenpad-line-preview-active");
+    linePreviewActiveRef.current = true;
+  }
+
+  // If a real line edit/palette change arrives during a gesture, refresh from
+  // the latest committed progress. Timer-only renders never rebuild the preview.
+  useLayoutEffect(() => {
+    const drag = dragRef.current;
+    if (drag?.lineKind) updateSolverLinePreview(drag);
+  }, [svg, progress.lines, progress.linePaletteColor, progress.lineDoubleMode]);
+  useLayoutEffect(() => () => {
+    svg?.classList.remove("sphenpad-line-preview-active");
+  }, [svg]);
   const [selectionPreview, setSelectionPreview] = useState<CellRC[] | null>(null);
   const [creatorPointPreview, setCreatorPointPreview] = useState<CreatorBoardPoint[] | null>(null);
   const [creatorEditPathPreview, setCreatorEditPathPreview] = useState<CellRC[] | null>(null);
@@ -377,7 +373,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
 
   function segmentAction(segment: BoardLineSegment, kind: BoardLineKind): "draw" | "erase" {
     const progress = props.getCurrentProgress?.() ?? props.progress;
-    const colors = existingSegmentColors(progress, kind, segment);
+    const colors = lineColorIndex(progress)[kind].get(segKey(segment.a, segment.b)) ?? [];
     if (colors.includes(progress.linePaletteColor)) return "erase";
     return colors.length < (progress.lineDoubleMode ? 2 : 1) ? "draw" : "erase";
   }
@@ -795,7 +791,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
         lastClientX: event.clientX, lastClientY: event.clientY,
         visited: new Set([keyOf(start)]),
       };
-      setPreview({ segments: [], kind, action: "draw" });
+      clearSolverLinePreview();
       return;
     }
 
@@ -821,7 +817,6 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   }
 
   function onPointerMove(event: React.PointerEvent<SVGSVGElement>) {
-    const progress = props.getCurrentProgress?.() ?? props.progress;
     const drag = dragRef.current;
     if (!interactive || !drag) return;
     if (drag.creatorPathPointIndex !== undefined && drag.creatorEditPath) {
@@ -879,37 +874,46 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       setPreview({ segments: [...drag.segments], kind: "center", action: "draw" });
       return;
     }
-    if (progress.activeTool === "line") {
-      const kind = drag.lineKind ?? "center";
-      const previousCell = drag.path.at(-2) ?? null;
-      const hops = kind === "edge"
-        ? edgeLineHopsFromPointer(drag.last, drag.lastClientX, drag.lastClientY, event.clientX, event.clientY, { samplesPerCell: 24, maxHops: 12 })
-        : centerLineHopsFromPointer(drag.last, drag.lastClientX, drag.lastClientY, event.clientX, event.clientY, { hotZoneRadius: LINE_NODE_RADIUS, samplesPerCell: 24, maxHops: 12 });
-      drag.lastClientX = event.clientX;
-      drag.lastClientY = event.clientY;
-      if (!hops.length) return;
-      for (const hop of hops) {
-        const dr = hop.r - drag.last.r;
-        const dc = hop.c - drag.last.c;
-        if (Math.abs(dr) > 1 || Math.abs(dc) > 1) continue;
-        const previous = drag.path.at(-2) ?? previousCell;
-        const stepKey = segKey(drag.last, hop);
-        if (previous && keyOf(previous) === keyOf(hop)) {
-          const lastSegment = drag.segments.at(-1);
-          if (lastSegment && segKey(lastSegment.a, lastSegment.b) === stepKey) drag.segments.pop();
-          drag.path.pop();
+    if (drag.lineKind) {
+      const kind = drag.lineKind;
+      let changed = false;
+      // Browsers may combine several touch/pen samples in one pointer event.
+      // Sweep each in order, then paint once before returning to the browser.
+      const samples = event.nativeEvent?.getCoalescedEvents?.() ?? [];
+      for (const point of [...samples, event]) {
+        if (point.clientX === drag.lastClientX && point.clientY === drag.lastClientY) continue;
+        const hops = kind === "edge"
+          ? edgeLineHopsFromPointer(drag.last, drag.lastClientX, drag.lastClientY, point.clientX, point.clientY, { samplesPerCell: 24, maxHops: 12 })
+          : centerLineHopsFromPointer(drag.last, drag.lastClientX, drag.lastClientY, point.clientX, point.clientY, { hotZoneRadius: LINE_NODE_RADIUS, samplesPerCell: 24, maxHops: 12 });
+        drag.lastClientX = point.clientX;
+        drag.lastClientY = point.clientY;
+        for (const hop of hops) {
+          const dr = hop.r - drag.last.r;
+          const dc = hop.c - drag.last.c;
+          if (Math.abs(dr) > 1 || Math.abs(dc) > 1) continue;
+          const previous = drag.path.at(-2);
+          const stepKey = segKey(drag.last, hop);
+          if (previous && keyOf(previous) === keyOf(hop)) {
+            const lastSegment = drag.segments.at(-1);
+            if (lastSegment && segKey(lastSegment.a, lastSegment.b) === stepKey) {
+              drag.segments.pop();
+              changed = true;
+            }
+            drag.path.pop();
+          } else {
+            const action = segmentAction({ a: drag.last, b: hop }, kind);
+            if (!drag.lineAction) drag.lineAction = action;
+            if (drag.lineAction === action) {
+              drag.segments.push({ a: drag.last, b: hop });
+              changed = true;
+            }
+            drag.path.push(hop);
+          }
           drag.last = hop;
           drag.moved = true;
-          continue;
         }
-        const action = segmentAction({ a: drag.last, b: hop }, kind);
-        if (!drag.lineAction) drag.lineAction = action;
-        if (drag.lineAction === action) drag.segments.push({ a: drag.last, b: hop });
-        drag.path.push(hop);
-        drag.last = hop;
-        drag.moved = true;
       }
-      setPreview({ segments: [...drag.segments], kind, action: drag.lineAction ?? "draw" });
+      if (changed) updateSolverLinePreview(drag);
       return;
     }
 
@@ -974,9 +978,9 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       dragRef.current = null; dragTransformRef.current = null; setPreview(null);
       return;
     }
-    if (props.getCurrentProgress && (event.clientX !== drag.lastClientX || event.clientY !== drag.lastClientY)) onPointerMove(event);
-    if (progress.activeTool === "line") {
-      const kind = drag.lineKind ?? "center";
+    if (drag.lineKind || (props.getCurrentProgress && (event.clientX !== drag.lastClientX || event.clientY !== drag.lastClientY))) onPointerMove(event);
+    if (drag.lineKind) {
+      const kind = drag.lineKind;
       if (drag.moved && drag.segments.length && drag.lineAction) props.onLineStroke(drag.segments, kind, drag.lineAction);
       else if (!drag.moved && kind === "edge") {
         const edge = drag.edgeTapCandidate ?? pickEdge(event.clientX, event.clientY, 0.54);
@@ -985,7 +989,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
         const cell = cellAt(event.clientX, event.clientY);
         if (cell) props.onLineTapCell(cell);
       }
-      setPreview(null);
+      clearSolverLinePreview();
     } else if (!drag.longPressTriggered && !progress.multiSelect && !drag.moved && drag.startedSelected && drag.startedSelectionSize === 1) {
       const cell = cellAt(event.clientX, event.clientY);
       if (cell && drag.startedCellKey === keyOf(cell)) { drag.selectionSet = new Set(); previewSelection([], true); publishSelection([]); }
@@ -995,7 +999,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     // pointer-down single-cell snapshot over it when this gesture finishes.
     let matchedCellsByGesture = Boolean(drag.longPressTriggered);
     if (drag.longPressTriggered) tapRef.current = null;
-    else if (progress.activeTool !== "line" && !drag.moved && cell) {
+    else if (!drag.lineKind && progress.activeTool !== "line" && !drag.moved && cell) {
       const now = Date.now();
       const last = tapRef.current;
       if (last && last.pointerType === event.pointerType && last.cellKey === keyOf(cell) && now - last.timestamp <= DOUBLE_TAP_WINDOW_MS) {
@@ -1004,7 +1008,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
         props.onDoubleCell(cell);
       } else tapRef.current = { cellKey: keyOf(cell), timestamp: now, pointerType: event.pointerType };
     } else if (drag.moved) tapRef.current = null;
-    if (progress.activeTool !== "line" && drag.selectionSet && !matchedCellsByGesture) publishSelection([...drag.selectionSet].map(rcFromKey));
+    if (!drag.lineKind && progress.activeTool !== "line" && drag.selectionSet && !matchedCellsByGesture) publishSelection([...drag.selectionSet].map(rcFromKey));
     dragRef.current = null;
     dragTransformRef.current = null;
     if (selectionPreviewRafRef.current !== null) window.cancelAnimationFrame(selectionPreviewRafRef.current);
@@ -1022,7 +1026,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     if (selectionPreviewRafRef.current !== null) window.cancelAnimationFrame(selectionPreviewRafRef.current);
     selectionPreviewRafRef.current = null;
     pendingSelectionPreviewRef.current = null;
-    setSelectionPreview(null); setCreatorPointPreview(null); setCreatorEditPathPreview(null); setPreview(null);
+    setSelectionPreview(null); setCreatorPointPreview(null); setCreatorEditPathPreview(null); setPreview(null); clearSolverLinePreview();
   }
 
   useEffect(() => {
@@ -1045,6 +1049,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     setCreatorPointPreview(null);
     setCreatorEditPathPreview(null);
     setPreview(null);
+    clearSolverLinePreview();
   }
 
   const visualSelection = selectionPreview ?? progress.selection;
@@ -1083,11 +1088,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
         {creatorPointPreview.length > 1 ? <polyline points={creatorPointPreview.map((point) => `${point.c * SUDOKUPAD_CELL_SIZE},${point.r * SUDOKUPAD_CELL_SIZE}`).join(" ")} fill="none" /> : null}
         {creatorPointPreview.map((point, index) => <circle key={index} cx={point.c * SUDOKUPAD_CELL_SIZE} cy={point.r * SUDOKUPAD_CELL_SIZE} r={5} />)}
       </g> : null}
-      {previewLines?.map((line, index) => {
-        if (!line.wayPoints || line.wayPoints.length < 2) return null;
-        const [a, b] = line.wayPoints;
-        return <line key={`live-${index}`} x1={a[1] * SUDOKUPAD_CELL_SIZE} y1={a[0] * SUDOKUPAD_CELL_SIZE} x2={b[1] * SUDOKUPAD_CELL_SIZE} y2={b[0] * SUDOKUPAD_CELL_SIZE} stroke={line.color} strokeWidth={line.thickness} strokeLinecap="round" pointerEvents="none" />;
-      })}
+      <g ref={linePreviewRef} pointerEvents="none" />
       {props.creatorPathDrawing && preview?.segments.map((segment, index) => {
         const center = preview.kind === "center";
         const x1 = (segment.a.c + (center ? 0.5 : 0)) * 64;

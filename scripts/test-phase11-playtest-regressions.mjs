@@ -127,3 +127,5 @@ await import("./test-matching-cell-selection.cjs");
 await import("./test-creator-gesture-polish.cjs");
 
 await import("./test-rapid-solver-input.cjs");
+
+await import("./test-solver-line-preview.cjs");

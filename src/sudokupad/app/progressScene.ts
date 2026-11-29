@@ -195,7 +195,8 @@ export function progressLines(progress: PuzzleProgress): SudokuPadSourceLine[] {
   const lines: SudokuPadSourceLine[] = [];
   const appendKind = (kind: "center" | "edge") => {
     const segments = collectProgressSegments(progress, kind);
-    const assignments = laneAssignments(segments, kind);
+    const hasDoubles = segments.some((segment) => segment.colors.length >= 2);
+    const assignments = hasDoubles ? laneAssignments(segments, kind) : null;
     const thickness = kind === "center" ? 4.544 : 4.352;
     const offset = (thickness / 2) / 64;
     const rendered: RenderedSegment[] = [];
@@ -205,14 +206,14 @@ export function progressLines(progress: PuzzleProgress): SudokuPadSourceLine[] {
         rendered.push({ key: segment.key, nodeA: cellKey(info.aCell), nodeB: cellKey(info.bCell), color: colors[0] ?? "#ff08ff", a: [...info.a], b: [...info.b], rawA: [...info.a], rawB: [...info.b] });
         continue;
       }
-      const assignment = assignments.get(segment.key) ?? 0;
+      const assignment = assignments?.get(segment.key) ?? 0;
       colors.forEach((color, index) => {
         const positive = Boolean(index ^ assignment), amount = positive ? offset : -offset;
         const a: Point = [info.a[0] + info.normal[0] * amount, info.a[1] + info.normal[1] * amount], b: Point = [info.b[0] + info.normal[0] * amount, info.b[1] + info.normal[1] * amount];
         rendered.push({ key: segment.key, nodeA: cellKey(info.aCell), nodeB: cellKey(info.bCell), color, a: [...a], b: [...b], rawA: a, rawB: b });
       });
     }
-    tidyProgressLineJunctions(rendered, new Map(segments.map((segment) => [segment.key, segment])), kind, offset);
+    if (hasDoubles) tidyProgressLineJunctions(rendered, new Map(segments.map((segment) => [segment.key, segment])), kind, offset);
     for (const segment of rendered) lines.push({ target: "cell-pen", wayPoints: [segment.a, segment.b], color: segment.color, thickness, className: "sphenpad-user-line" });
   };
   appendKind("center"); appendKind("edge");
