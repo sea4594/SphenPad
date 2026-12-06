@@ -256,7 +256,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     }
     if (restartHold) {
       clearShapeHold(drag);
-      drag.shapeTimer = setTimeout(() => { drag.shapeTimer = undefined; snapHeldShape(drag); }, 1500);
+      drag.shapeTimer = setTimeout(() => { drag.shapeTimer = undefined; snapHeldShape(drag); }, 750);
     }
     return drag.shapeLocked ? !drag.shapeAnchor : Boolean(drag.tapMoved);
   }

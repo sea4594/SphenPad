@@ -183,7 +183,7 @@ function heldFree(start) {
 const hold = heldFree(cell(2,1));
 hold.api.onPointerMove(hold.event(2,2.07));
 hold.api.onPointerMove(hold.event(3,1.96));
-hold.advance(1499);
+hold.advance(749);
 assert.equal(hold.freeGroup.children.length,2);
 assert.equal(hold.drag.shapeLocked,undefined);
 hold.advance(1);
@@ -201,7 +201,7 @@ const snapped = fixture('center');
 Object.assign(snapped.drag,{shapeRaw:[cell(.5,.5)],shapeAnchor:cell(.5,.5),lineGridSize:1});
 snapped.api.onPointerMove(snapped.event(1,.08));
 snapped.api.onPointerMove(snapped.event(2,0));
-snapped.advance(1500);
+snapped.advance(750);
 assert.equal(snapped.drag.shapeLocked,'line');
 assert.equal(snapped.drag.lineKind,'center');
 snapped.api.onPointerMove(snapped.event(2,1));
@@ -215,7 +215,7 @@ for (const [path,kind] of [[circle,'circle'],[rect,'rectangle']]) {
   assert.deepEqual(result.points[0],result.points.at(-1));
   const f=heldFree(path[0]);
   for (const p of path.slice(1)) f.api.onPointerMove(f.event(p.c,p.r));
-  f.advance(1500);
+  f.advance(750);
   assert.equal(f.drag.shapeLocked,'closed');
   assert.equal(f.freeGroup.children.length,result.points.length-1);
   f.api.onPointerMove(f.event(6,6));
@@ -223,21 +223,39 @@ for (const [path,kind] of [[circle,'circle'],[rect,'rectangle']]) {
   assert.equal(f.commits.length,1);
   assert.equal(f.commits[0][0].length,result.points.length-1);
 }
+// Slightly bowed lines, uneven circles and bowed rectangle sides should now
+// snap, but substantially distorted versions must still remain freehand.
+const bowedLine = amount => [cell(2,1),cell(2+amount,3),cell(2,5)];
+const oval = ratio => Array.from({length:65},(_,i)=>cell(4+ratio*Math.sin(i*Math.PI/32),4+Math.cos(i*Math.PI/32)));
+const bowedRect = amount => [cell(1,1),cell(1+amount,2),cell(1,3),cell(2,3-amount),cell(3,3),cell(3-amount,2),cell(3,1),cell(2,1+amount),cell(1,1)];
+for (const [path,kind] of [[bowedLine(.35),'line'],[oval(.77),'circle'],[bowedRect(.35),'rectangle']]) {
+  assert.equal(shape.recognizeSolverLineShape(path)?.kind,kind);
+  const f=heldFree(path[0]);
+  for (const p of path.slice(1)) f.api.onPointerMove(f.event(p.c,p.r));
+  f.advance(749);
+  assert.equal(f.drag.shapeLocked,undefined);
+  f.advance(1);
+  assert.equal(f.drag.shapeLocked,kind==='line'?'line':'closed');
+  f.api.abortForNavigation();
+}
+for (const path of [bowedLine(.5),oval(.60),bowedRect(.6)]) {
+  assert.equal(shape.recognizeSolverLineShape(path),null,'reject excessive distortion');
+}
 const irregular=[cell(1,1),cell(2,3),cell(3,1),cell(4,4),cell(5,2)];
 assert.equal(shape.recognizeSolverLineShape(irregular),null);
 const nonShape=heldFree(irregular[0]);
 for(const p of irregular.slice(1)) nonShape.api.onPointerMove(nonShape.event(p.c,p.r));
-nonShape.advance(1500);
+nonShape.advance(750);
 assert.equal(nonShape.drag.shapeLocked,undefined);
 assert.equal(nonShape.freeGroup.children.length,4);
 nonShape.api.abortForNavigation();
 assert.equal(nonShape.timers.size,0); assert.equal(nonShape.commits.length,0);
 const cancelHold=heldFree(cell(1,1)); cancelHold.api.onPointerMove(cancelHold.event(3,1));
-cancelHold.api.abortForNavigation(); cancelHold.advance(1500);
+cancelHold.api.abortForNavigation(); cancelHold.advance(750);
 assert.equal(cancelHold.freeGroup.children.length,0);
 const eraseHold=fixture('center',[{kind:'center',color:'#000000',segments:[seg(0,0,0,1)]}]);
 Object.assign(eraseHold.drag,{shapeRaw:[cell(.5,.5)],shapeAnchor:cell(.5,.5)});
-eraseHold.api.onPointerMove(eraseHold.event(1,0)); eraseHold.advance(1500);
+eraseHold.api.onPointerMove(eraseHold.event(1,0)); eraseHold.advance(750);
 assert.equal(eraseHold.drag.shapeLocked,undefined,'never convert erase gesture to a shape');
 // Mark locations are chosen from the full-cell lattice even when freehand or
 // a different line type is active. Corners and all four boundaries are exact.
@@ -259,7 +277,7 @@ for (const [p,expected] of targetsToTest) for (const size of grid.LINE_GRID_SIZE
   f.api.onPointerUp(event);
   assert.deepEqual(f.commits,[expected],`tap at ${JSON.stringify(p)} in ${kind}/${size}`);
 }
-console.log('Scaled circular nodes, diagonal hops, 1.5s shape recognition, continuation, cancellation, irregular paths and all-grid tap targets passed');
+console.log('Scaled circular nodes, diagonal hops, 750ms shape recognition, continuation, cancellation, irregular paths and all-grid tap targets passed');
 
 const markScene = sceneWithPuzzleProgress({rows:2,cols:2,cells:[[{},{}],[{},{}]],lines:[],overlays:[],metadata:{}}, {
   cells:[],lines:[],lineCenterMarks:[],lineEdgeMarks:[
