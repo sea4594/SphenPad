@@ -199,14 +199,19 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     // double-line and draw-to-erase still work exactly as before.
     if (shape.kind === "line" && drag.lineKind) {
       const kind = drag.lineKind, size = drag.lineGridSize ?? 1;
-      const a = drag.path[0], b = drag.last;
+      const a = drag.path[0], end = drag.last;
+      const [startPoint, endPoint] = shape.points;
+      // Use the fitted direction for lattice strokes too. Project onto the
+      // starting node's row/column, rather than preserving an accidental step.
+      const b = startPoint.r === endPoint.r ? { r: a.r, c: end.c }
+        : startPoint.c === endPoint.c ? { r: end.r, c: a.c } : end;
       const dr = Math.round((b.r - a.r) * size), dc = Math.round((b.c - a.c) * size);
       const steps = Math.max(Math.abs(dr), Math.abs(dc));
       if (steps && (!dr || !dc || Math.abs(dr) === Math.abs(dc))) {
         const path = Array.from({ length: steps + 1 }, (_, i) => ({ r: Math.round((a.r + Math.sign(dr) * i / size) * 48) / 48, c: Math.round((a.c + Math.sign(dc) * i / size) * 48) / 48 }));
         const segments = path.slice(1).map((p, i) => ({ a: path[i], b: p }));
         if (!segments.every(segment => segmentAction(segment, kind) === "draw")) return;
-        drag.path = path; drag.segments = segments; drag.lineAction = "draw"; drag.shapeLocked = "line";
+        drag.path = path; drag.segments = segments; drag.last = path[path.length - 1]; drag.lineAction = "draw"; drag.shapeLocked = "line";
         updateSolverLinePreview(drag);
         return;
       }

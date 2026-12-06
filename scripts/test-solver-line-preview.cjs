@@ -189,13 +189,13 @@ assert.equal(hold.drag.shapeLocked,undefined);
 hold.advance(1);
 assert.equal(hold.drag.shapeLocked,'line');
 assert.equal(hold.freeGroup.children.length,1);
-assert.deepEqual(hold.drag.segments,[seg(2,1,1.96,3)]);
+assert.deepEqual(hold.drag.segments,[seg(2,1,2,3)]);
 assert.equal(hold.commits.length,0);
 hold.api.onPointerMove(hold.event(3,1.97));
 assert.equal(hold.drag.segments.length,1,'stationary jitter after snap must not add a tail');
 hold.api.onPointerMove(hold.event(4,3));
 hold.api.onPointerUp(hold.event(4,3));
-assert.deepEqual(hold.commits[0][0],[seg(2,1,1.96,3),seg(1.96,3,3,4)]);
+assert.deepEqual(hold.commits[0][0],[seg(2,1,2,3),seg(2,3,3,4)]);
 assert.equal(hold.timers.size,0);
 const snapped = fixture('center');
 Object.assign(snapped.drag,{shapeRaw:[cell(.5,.5)],shapeAnchor:cell(.5,.5),lineGridSize:1});
@@ -240,6 +240,62 @@ for (const [path,kind] of [[bowedLine(.35),'line'],[oval(.77),'circle'],[bowedRe
 }
 for (const path of [bowedLine(.5),oval(.60),bowedRect(.6)]) {
   assert.equal(shape.recognizeSolverLineShape(path),null,'reject excessive distortion');
+}
+// Near-axis lines and rectangles align exactly; deliberate rotations remain.
+const axisAligned = points => points.slice(1).every((p,i)=>p.r===points[i].r || p.c===points[i].c);
+const rotatePath = (path,degrees) => {
+  const a=degrees*Math.PI/180, cos=Math.cos(a), sin=Math.sin(a);
+  return path.map(p=>cell(4+(p.r-4)*cos+(p.c-4)*sin,4+(p.c-4)*cos-(p.r-4)*sin));
+};
+for (const degrees of [-5,5,85,95,175,185,265,275,12,78,45]) {
+  const path=rotatePath([cell(4,2),cell(4,6)],degrees);
+  const fitted=shape.recognizeSolverLineShape(path);
+  assert.equal(fitted?.kind,'line');
+  assert.deepEqual(fitted.points[0],path[0],'keep the start fixed');
+  const align=Math.abs(degrees-Math.round(degrees/90)*90)<=6;
+  assert.equal(axisAligned(fitted.points),align,`line at ${degrees} degrees`);
+  const f=heldFree(path[0]);
+  f.api.onPointerMove(f.event(path[1].c,path[1].r)); f.advance(750);
+  f.api.onPointerUp(f.event(path[1].c,path[1].r));
+  assert.deepEqual(f.commits[0][0],[{a:fitted.points[0],b:fitted.points[1]}]);
+}
+for (const degrees of [-5,5,85,95,175,12,78,45]) {
+  const path=rotatePath([cell(3,2),cell(3,6),cell(5,6),cell(5,2),cell(3,2)],degrees);
+  const fitted=shape.recognizeSolverLineShape(path);
+  assert.equal(fitted?.kind,'rectangle');
+  const align=Math.abs(degrees-Math.round(degrees/90)*90)<=6;
+  assert.equal(axisAligned(fitted.points),align,`rectangle at ${degrees} degrees`);
+  assert.deepEqual(fitted.points[0],fitted.points.at(-1));
+  if (align) {
+    const width=Math.max(...fitted.points.map(p=>p.c))-Math.min(...fitted.points.map(p=>p.c));
+    const height=Math.max(...fitted.points.map(p=>p.r))-Math.min(...fitted.points.map(p=>p.r));
+    assert.ok(Math.abs(Math.max(width,height)-4)<.1 && Math.abs(Math.min(width,height)-2)<.1,'preserve rectangle dimensions');
+  }
+  const f=heldFree(path[0]);
+  for (const p of path.slice(1)) f.api.onPointerMove(f.event(p.c,p.r));
+  f.advance(750); f.api.onPointerUp(f.event(path.at(-1).c,path.at(-1).r));
+  assert.deepEqual(f.commits[0][0],fitted.points.slice(1).map((p,i)=>({a:fitted.points[i],b:p})));
+}
+// Fractional-grid near-axis strokes stay normal lattice lines, including the
+// corrected endpoint for a continued stroke (not a stale off-axis node).
+for (const vertical of [false,true]) {
+  const f=fixture('edge');
+  Object.assign(f.drag,{shapeRaw:[cell(0,0)],shapeAnchor:cell(0,0),lineGridSize:4});
+  const end=vertical?cell(4,.25):cell(.25,4);
+  f.api.onPointerMove(f.event(end.c,end.r));
+  assert.deepEqual(f.drag.last,end);
+  f.advance(750);
+  const aligned=vertical?cell(4,0):cell(0,4);
+  assert.equal(f.drag.shapeLocked,'line');
+  assert.equal(f.drag.lineKind,'edge');
+  assert.deepEqual(f.drag.last,aligned);
+  assert.ok(f.drag.segments.every(s=>vertical?s.a.c===0&&s.b.c===0:s.a.r===0&&s.b.r===0));
+  const count=f.drag.segments.length;
+  f.api.onPointerMove(f.event(vertical?.75:4.5,vertical?4.5:.75));
+  assert.ok(f.drag.segments.length>count);
+  assert.deepEqual(f.drag.segments[count].a,aligned);
+  f.api.onPointerUp(f.event(vertical?.75:4.5,vertical?4.5:.75));
+  assert.equal(f.commits.length,1);
 }
 const irregular=[cell(1,1),cell(2,3),cell(3,1),cell(4,4),cell(5,2)];
 assert.equal(shape.recognizeSolverLineShape(irregular),null);

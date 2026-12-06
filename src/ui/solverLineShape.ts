@@ -1,6 +1,9 @@
 import type { CellRC } from "../core/model";
 
 type Shape = { kind: "line" | "circle" | "rectangle"; points: CellRC[] };
+const GRID_ALIGNMENT_DEGREES = 6;
+const GRID_ALIGNMENT_SLOPE = Math.tan(GRID_ALIGNMENT_DEGREES * Math.PI / 180);
+
 const dist = (a: CellRC, b: CellRC) => Math.hypot(a.r - b.r, a.c - b.c);
 const lerp = (a: CellRC, b: CellRC, t: number): CellRC => ({ r: a.r + (b.r - a.r) * t, c: a.c + (b.c - a.c) * t });
 
@@ -23,7 +26,11 @@ export function recognizeSolverLineShape(raw: CellRC[]): Shape | null {
   if (chord >= .35 && length <= chord * 1.20) {
     const errors = points.map(p => Math.abs((last.c - first.c) * (p.r - first.r) - (last.r - first.r) * (p.c - first.c)) / chord);
     if (Math.max(...errors) <= Math.min(.40, chord * .14) && Math.sqrt(errors.reduce((s, e) => s + e * e, 0) / errors.length) <= Math.min(.21, chord * .075)) {
-      return { kind: "line", points: [first, last] };
+      // Keep the start fixed and project the endpoint onto the nearby grid axis.
+      const dr = Math.abs(last.r - first.r), dc = Math.abs(last.c - first.c);
+      const end = dr <= dc * GRID_ALIGNMENT_SLOPE ? { r: first.r, c: last.c }
+        : dc <= dr * GRID_ALIGNMENT_SLOPE ? { r: last.r, c: first.c } : last;
+      return { kind: "line", points: [first, end] };
     }
   }
   const bounds = (ps: CellRC[]) => ({ top: Math.min(...ps.map(p => p.r)), bottom: Math.max(...ps.map(p => p.r)), left: Math.min(...ps.map(p => p.c)), right: Math.max(...ps.map(p => p.c)) });
@@ -41,7 +48,7 @@ export function recognizeSolverLineShape(raw: CellRC[]): Shape | null {
   }
   // Test rotated rectangles as well as axis-aligned ones. A valid rectangle
   // must follow the perimeter and visit all four corners, not merely fit a box.
-  let best: { error: number; points: CellRC[] } | undefined;
+  let best: { error: number; points: CellRC[]; degrees: number; width: number; height: number } | undefined;
   for (let degrees = 0; degrees < 90; degrees += 2) {
     const angle = degrees * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
     const rotate = (p: CellRC): CellRC => ({ r: p.r * cos - p.c * sin, c: p.r * sin + p.c * cos });
@@ -54,7 +61,20 @@ export function recognizeSolverLineShape(raw: CellRC[]): Shape | null {
     const error = Math.sqrt(errors.reduce((sum, e) => sum + e * e, 0) / errors.length) / short;
     if (error > .11 || Math.max(...errors) > short * .25 || (best && error >= best.error)) continue;
     const fitted = corners.map(p => ({ r: p.r * cos + p.c * sin, c: -p.r * sin + p.c * cos }));
-    best = { error, points: [...fitted, fitted[0]] };
+    best = { error, points: [...fitted, fitted[0]], degrees, width: w, height: h };
   }
-  return best ? { kind: "rectangle", points: best.points } : null;
+  if (!best) return null;
+  if (best.degrees <= GRID_ALIGNMENT_DEGREES || best.degrees >= 90 - GRID_ALIGNMENT_DEGREES) {
+    // Rotate the fitted rectangle about its center, keeping its dimensions.
+    // Construct exact horizontal/vertical coordinates rather than rounded angles.
+    const a = best.points[0], b = best.points[2];
+    const r = (a.r + b.r) / 2, c = (a.c + b.c) / 2;
+    const swap = best.degrees >= 45;
+    const halfW = (swap ? best.height : best.width) / 2;
+    const halfH = (swap ? best.width : best.height) / 2;
+    const top = r - halfH, bottom = r + halfH, left = c - halfW, right = c + halfW;
+    const corners = [{ r: top, c: left }, { r: top, c: right }, { r: bottom, c: right }, { r: bottom, c: left }];
+    return { kind: "rectangle", points: [...corners, corners[0]] };
+  }
+  return { kind: "rectangle", points: best.points };
 }
