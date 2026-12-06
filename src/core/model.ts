@@ -19,7 +19,11 @@ export type CellState = {
   color?: string;
 };
 
+export type LineGridSize = 1 | 2 | 3 | 4 | 6 | 8 | "free";
+
 export type LineStroke = {
+  /** Freehand segments use absolute grid coordinates, not cell-center offsets. */
+  freehand?: boolean;
   kind: "edge" | "center" | "both";
   color: string;
   segments: Array<{ a: CellRC; b: CellRC; edgeTrack?: "top" | "bottom" | "left" | "right" }>;
@@ -127,6 +131,8 @@ export type PuzzleProgress = {
   linePaletteColor: string;
   linePaletteKind: LineStroke["kind"];
   lineDoubleMode: boolean;
+  /** Subdivisions per cell; absent in older saves means one. */
+  lineGridSize?: LineGridSize;
 
   // Exactly one visible tool on the puzzle page.
   activeTool: "value" | "center" | "corner" | "highlight" | "line";

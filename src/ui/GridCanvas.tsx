@@ -50,6 +50,9 @@ export interface GridCanvasProps {
   getCurrentProgress?: () => PuzzleProgress;
   onSelection: (sel: CellRC[]) => void;
   onLineStroke: (segments: BoardLineSegment[], kind: BoardLineKind, action: "draw" | "erase") => void;
+  onFreeLine?: (segments: BoardLineSegment[], color: string) => void;
+  lineDeleteMode?: boolean;
+  onDeleteLine?: (target: import("../sudokupad/app/progressScene").ProgressLineTarget | null) => void;
   onLineTapCell: (rc: CellRC) => void;
   onLineTapEdge: (a: CellRC, b: CellRC) => void;
   onLineGridTouch?: () => void;
@@ -390,6 +393,9 @@ export function GridCanvas(props: GridCanvasProps) {
         interactive={interactive}
         onSelection={props.onSelection}
         onLineStroke={props.onLineStroke}
+        onFreeLine={props.onFreeLine}
+        lineDeleteMode={props.lineDeleteMode}
+        onDeleteLine={props.onDeleteLine}
         onLineTapCell={props.onLineTapCell}
         onLineTapEdge={props.onLineTapEdge}
         onLineGridTouch={props.onLineGridTouch}

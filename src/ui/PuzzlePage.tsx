@@ -13,6 +13,8 @@ import { PauseOverlay } from "./PauseOverlay";
 import { CompletionOverlay } from "./CompletionOverlay";
 import { CheckAnswersOverlay } from "./CheckAnswersOverlay";
 import { Keyboard } from "./Keyboard";
+import { LINE_GRID_SIZES, normalizeLineGridSize, isFractionalLineSegment, linePointCells } from "./solverLineGrid";
+import { removeProgressLine, type ProgressLineTarget } from "../sudokupad/app/progressScene";
 import { GridCanvas } from "./GridCanvas";
 import { AfterFirstPaint } from "./AfterFirstPaint";
 import { YouTubePlayer } from "./YouTubePlayer";
@@ -376,12 +378,14 @@ function migrateProgressToDefinition(oldData: PersistedPuzzle, nextDef: PuzzleDe
     }
   }
 
-  const lineInBounds = (seg: { a: CellRC; b: CellRC }) => {
-    return inBoundsFor(nextDef, seg.a) && inBoundsFor(nextDef, seg.b);
+  const lineInBounds = (line: LineStroke, seg: { a: CellRC; b: CellRC }) => {
+    if (line.kind !== "edge" && !isFractionalLineSegment(line, seg)) return inBoundsFor(nextDef, seg.a) && inBoundsFor(nextDef, seg.b);
+    const offset = line.kind === "edge" || line.freehand ? 0 : .5;
+    return [seg.a, seg.b].every(({ r, c }) => r + offset >= 0 && r + offset <= base.cells.length && c + offset >= 0 && c + offset <= (base.cells[0]?.length ?? 0));
   };
 
   const lines = old.lines
-    .map((line) => ({ ...line, segments: line.segments.filter(lineInBounds) }))
+    .map((line) => ({ ...line, segments: line.segments.filter((seg) => lineInBounds(line, seg)) }))
     .filter((line) => line.segments.length > 0);
 
   return {
@@ -398,8 +402,9 @@ function migrateProgressToDefinition(oldData: PersistedPuzzle, nextDef: PuzzleDe
     highlightPalettePage: old.highlightPalettePage === 1 ? 1 : 0,
     activeHighlightColor: old.activeHighlightColor,
     linePaletteColor: old.linePaletteColor,
-    linePaletteKind: "both",
+    linePaletteKind: old.linePaletteKind ?? "both",
     lineDoubleMode: old.lineDoubleMode ?? false,
+    lineGridSize: normalizeLineGridSize(old.lineGridSize),
     activeTool: old.activeTool,
     storedSelectionWhenLineTool: old.storedSelectionWhenLineTool?.filter((rc) => inBoundsFor(nextDef, rc)),
     lines,
@@ -553,6 +558,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   const [portraitBoardHeight, setPortraitBoardHeight] = useState<number | null>(null);
   const [portraitControlsHeight, setPortraitControlsHeight] = useState<number | null>(null);
   const [selectiveEraseMode, setSelectiveEraseModeState] = useState(false);
+  const [lineSettingsOpen, setLineSettingsOpen] = useState(false);
   const selectiveEraseModeRef = useRef(false);
   const [sideVideoWidth, setSideVideoWidth] = useState<number | null>(null);
   const tickRef = useRef<number | null>(null);
@@ -591,7 +597,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const data = latestDataRef.current;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (selectiveEraseModeRef.current && !target.closest(".panelTool1, .panelTool2, .panelTool3, .panelTool4, .panelTool5, .keyButtonBackspace")) {
+    if (selectiveEraseModeRef.current && !target.closest(data?.progress.activeTool === "line"
+      ? ".sphenpad-board-interaction, .keyButtonBackspace"
+      : ".panelTool1, .panelTool2, .panelTool3, .panelTool4, .panelTool5, .keyButtonBackspace")) {
       setSelectiveEraseMode(false);
     }
     if (!data || data.progress.activeTool === "line" || data.progress.selection.length === 0) return;
@@ -758,8 +766,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
       highlightPalettePage: progress.highlightPalettePage === 1 ? 1 : 0,
       lineCenterMarks: progress.lineCenterMarks ?? [],
       lineEdgeMarks: progress.lineEdgeMarks ?? [],
-      linePaletteKind: "both",
+      linePaletteKind: progress.linePaletteKind === "center" || progress.linePaletteKind === "edge" ? progress.linePaletteKind : "both",
       lineDoubleMode: progress.lineDoubleMode ?? false,
+      lineGridSize: normalizeLineGridSize(progress.lineGridSize),
       activeTool:
         progress.activeTool ??
         (progress.entryMode === "center" ? "center" : progress.entryMode === "corner" ? "corner" : "value"),
@@ -1535,8 +1544,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
         entryMode: data.progress.entryMode,
         highlightPalettePage: data.progress.highlightPalettePage,
         linePaletteColor: data.progress.linePaletteColor,
-        linePaletteKind: "both",
+        linePaletteKind: data.progress.linePaletteKind,
         lineDoubleMode: data.progress.lineDoubleMode,
+        lineGridSize: data.progress.lineGridSize,
       };
       const normalizedProgress = maybePromoteToInProgress(nextProgress);
       const nextData: PersistedPuzzle = {
@@ -1793,6 +1803,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   function setActiveTool(tool: PuzzleProgress["activeTool"]) {
     const data = latestDataRef.current;
     if (!data || data.progress.activeTool === tool) return;
+    if (data.progress.activeTool === "line" && selectiveEraseModeRef.current) setSelectiveEraseMode(false);
     const patches: Patch[] = [patchAt(data.progress, ["activeTool"], tool)];
     if (tool === "value") patches.push(patchAt(data.progress, ["entryMode"], "value"));
     if (tool === "center") patches.push(patchAt(data.progress, ["entryMode"], "center"));
@@ -1903,8 +1914,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
       for (const stroke of lines) {
         if (stroke.kind === "edge" || stroke.color.toLowerCase() !== normalizedTarget) continue;
         for (const segment of stroke.segments) {
-          add(segment.a);
-          add(segment.b);
+          if (isFractionalLineSegment(stroke, segment)) {
+            for (const point of [segment.a, segment.b]) for (const cell of linePointCells(stroke, point, cells.length, cells[0]?.length ?? 0)) add(cell);
+          } else { add(segment.a); add(segment.b); }
         }
       }
       for (const mark of lineCenterMarks) {
@@ -1952,6 +1964,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const nextLines: LineStroke[] = [];
     for (const stroke of progress.lines) {
       const nextSegments = stroke.segments.filter((seg) => {
+        if (isFractionalLineSegment(stroke, seg)) return ![seg.a, seg.b].some((point) => linePointCells(stroke, point, rows, cols).some((cell) => selectedSet.has(rcKey(cell))));
         if (stroke.kind !== "edge") return !sharesSelectedCell(seg.a, seg.b, selectedSet);
         const touchedCells = cellsTouchedByNodeSegment(seg.a, seg.b, rows, cols);
         return !touchedCells.some((rc) => selectedSet.has(rcKey(rc)));
@@ -2082,6 +2095,21 @@ export function PuzzlePage(props: { editor?: boolean }) {
     pushPatch(patchAt(data.progress, ["lineEdgeMarks"], next));
   }
 
+  function onFreeLine(segments: LineStroke["segments"], color: string) {
+    const current = latestDataRef.current;
+    if (!current || !segments.length) return;
+    const stroke: LineStroke = { kind: "center", freehand: true, color, segments };
+    pushPatch(patchAt(current.progress, ["lines"], [...current.progress.lines, stroke]));
+  }
+
+  function onDeleteLine(target: ProgressLineTarget | null) {
+    const current = latestDataRef.current;
+    if (!current || !selectiveEraseModeRef.current || current.progress.activeTool !== "line") return;
+    if (!target) { setSelectiveEraseMode(false); return; }
+    const lines = removeProgressLine(current.progress.lines, target);
+    if (lines !== current.progress.lines) pushPatch(patchAt(current.progress, ["lines"], lines));
+  }
+
   function onLineStroke(
     segmentsInput: Array<{ a: CellRC; b: CellRC; edgeTrack?: "top" | "bottom" | "left" | "right" }>,
     resolvedKind: "center" | "edge",
@@ -2103,7 +2131,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
 
     const colorsBySegment = new Map<string, string[]>();
     for (const stroke of data.progress.lines) {
-      if (lineKindNamespace(stroke.kind) !== resolvedKind) continue;
+      if (stroke.freehand || lineKindNamespace(stroke.kind) !== resolvedKind) continue;
       for (const seg of stroke.segments) {
         const key = segKey(seg.a, seg.b);
         const existing = colorsBySegment.get(key);
@@ -2119,7 +2147,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
       const lines = data.progress.lines
         .map((stroke) => ({
           ...stroke,
-          segments: lineKindNamespace(stroke.kind) === resolvedKind
+          segments: !stroke.freehand && lineKindNamespace(stroke.kind) === resolvedKind
             ? stroke.segments.filter((seg) => {
                 const key = segKey(seg.a, seg.b);
                 if (!targetKeys.has(key)) return true;
@@ -2244,6 +2272,10 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const onKeyDown = (e: KeyboardEvent) => {
       const data = latestDataRef.current;
       if (loadedPuzzleKey !== key || !data || inTextInput(e.target)) return;
+      if (lineSettingsOpen) {
+        if (e.key === "Escape") setLineSettingsOpen(false);
+        return;
+      }
       const k = e.key.toLowerCase();
 
       if (!e.altKey && !e.ctrlKey && !e.metaKey && (k === "n" || k === "m")) {
@@ -2436,7 +2468,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [applyDigit, data, handleBackspace, setActiveTool, setSelection, startHoldRepeat, loadedPuzzleKey, key]);
+  }, [applyDigit, data, handleBackspace, setActiveTool, setSelection, startHoldRepeat, loadedPuzzleKey, key, lineSettingsOpen]);
 
   useEffect(() => {
     const onVisibility = () => { if (document.visibilityState === "hidden") stopHoldRepeat(); };
@@ -2652,6 +2684,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
                   setSelection([]);
                 }}
                 onLineStroke={onLineStroke}
+                onFreeLine={onFreeLine}
+                lineDeleteMode={selectiveEraseMode && data.progress.activeTool === "line"}
+                onDeleteLine={onDeleteLine}
                 onLineTapCell={onLineTapCell}
                 onLineTapEdge={onLineTapEdge}
                 onLineGridTouch={clearLineToolSelection}
@@ -2708,11 +2743,11 @@ export function PuzzlePage(props: { editor?: boolean }) {
                 <IconSelectMode multi={data.progress.multiSelect} />
               </button>
 
-              <button title={selectiveEraseMode ? "Clear big numbers from selected cells" : "Big numbers (Z)"} className={"btn panelBtn panelTool1" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "value" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("value") : setActiveTool("value")}><IconToolBig /></button>
-              <button title={selectiveEraseMode ? "Clear edge notes from selected cells" : "Edge notes (X)"} className={"btn panelBtn panelTool2" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "corner" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("corner") : setActiveTool("corner")}><IconToolCorner /></button>
-              <button title={selectiveEraseMode ? "Clear center notes from selected cells" : "Center notes (C)"} className={"btn panelBtn panelTool3" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "center" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("center") : setActiveTool("center")}><IconToolCenter /></button>
-              <button title={selectiveEraseMode ? "Clear highlight from selected cells" : "Highlight (V)"} className={"btn panelBtn panelTool4" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "highlight" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("highlight") : setActiveTool("highlight")}><IconToolHighlight /></button>
-              <button title={selectiveEraseMode ? "Clear line from selected cells" : "Line (B)"} className={"btn panelBtn panelTool5" + (selectiveEraseMode ? " selectiveEraseTarget" : data.progress.activeTool === "line" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current ? clearSelectedTool("line") : setActiveTool("line")}><IconToolLine /></button>
+              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear big numbers from selected cells" : "Big numbers (Z)"} className={"btn panelBtn panelTool1" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "value" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("value") : setActiveTool("value")}><IconToolBig /></button>
+              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear edge notes from selected cells" : "Edge notes (X)"} className={"btn panelBtn panelTool2" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "corner" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("corner") : setActiveTool("corner")}><IconToolCorner /></button>
+              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear center notes from selected cells" : "Center notes (C)"} className={"btn panelBtn panelTool3" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "center" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("center") : setActiveTool("center")}><IconToolCenter /></button>
+              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear highlight from selected cells" : "Highlight (V)"} className={"btn panelBtn panelTool4" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "highlight" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("highlight") : setActiveTool("highlight")}><IconToolHighlight /></button>
+              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear line from selected cells" : "Line (B)"} className={"btn panelBtn panelTool5" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "line" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("line") : setActiveTool("line")}><IconToolLine /></button>
 
               <div className="panelMainGrid">
                 {(data.progress.activeTool === "value" || data.progress.activeTool === "center" || data.progress.activeTool === "corner") ? (
@@ -2752,7 +2787,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
                     onBackspaceLongPress={() => setSelectiveEraseMode(true)}
                     onColor={(c) => updateSessionField("linePaletteColor", () => c)}
                     onColorLongPress={selectMatchingCells}
-                    onToggleDoubleLine={() => updateSessionField("lineDoubleMode", (value) => !value)}
+                    onLineSettings={() => setLineSettingsOpen(true)}
                   />
                 ) : null}
               </div>
@@ -2760,6 +2795,30 @@ export function PuzzlePage(props: { editor?: boolean }) {
           </div>
         </div>
       </div>
+
+      {lineSettingsOpen && data.progress.activeTool === "line" && (
+        <div className="overlayBackdrop" onClick={() => setLineSettingsOpen(false)}>
+          <div className="card restartPromptCard" role="dialog" aria-modal="true" aria-label="Line settings" onClick={(event) => event.stopPropagation()}>
+            <h2 style={{ margin: 0 }}>Line settings</h2>
+            <label className="row" style={{ justifyContent: "space-between" }}>
+              Double line (2x)
+              <input type="checkbox" checked={data.progress.lineDoubleMode} disabled={data.progress.lineGridSize === "free"} onChange={(event) => updateSessionField("lineDoubleMode", () => event.target.checked)} />
+            </label>
+            <label>Line type
+              <select aria-label="Line type" style={{ width: "100%" }} value={data.progress.linePaletteKind} disabled={data.progress.lineGridSize === "free"} onChange={(event) => updateSessionField("linePaletteKind", () => event.target.value as PuzzleProgress["linePaletteKind"])}>
+                <option value="center">Centers</option><option value="edge">Edges</option><option value="both">Both</option>
+              </select>
+            </label>
+            <label>Grid size
+              <select aria-label="Grid size" style={{ width: "100%" }} value={data.progress.lineGridSize ?? 1} onChange={(event) => updateSessionField("lineGridSize", () => LINE_GRID_SIZES.find((size) => String(size) === event.target.value) ?? 1)}>
+                {LINE_GRID_SIZES.map((size) => <option key={size} value={size}>{size === "free" ? "Free" : size === 1 ? "1" : `1/${size}`}</option>)}
+              </select>
+            </label>
+            {data.progress.lineGridSize === "free" && <div className="muted">Freehand drawing does not snap, double, or draw-to-erase. Hold delete to select a stroke.</div>}
+            <button className="btn primary" onClick={() => setLineSettingsOpen(false)}>Done</button>
+          </div>
+        </div>
+      )}
 
       {pauseMenuOpen && (
         <PauseOverlay

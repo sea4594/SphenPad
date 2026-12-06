@@ -57,9 +57,11 @@ const keys = (cells) => cells.map((c) => `${c.r},${c.c}`).sort();
 }
 // A held number/color in the controls replaces selection with Multi-select off,
 // and adds/toggles matching groups with Multi-select on.
+const gridHelpers = {};
+new Function('exports', ts.transpileModule(fs.readFileSync(path.join(root, 'src/ui/solverLineGrid.ts'), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText)(gridHelpers);
 function keyboardMatchingFunction(state) {
   const js = extract(page, 'selectMatchingCells');
-  return new Function('latestDataRef', 'rcKey', 'normalizeHighlightColor', 'setSelection', 'sameSelection', 'patchAt', 'applySessionPatches', `${js}\nreturn selectMatchingCells;`)(
+  return new Function('latestDataRef', 'rcKey', 'normalizeHighlightColor', 'setSelection', 'sameSelection', 'patchAt', 'applySessionPatches', 'isFractionalLineSegment', 'linePointCells', `${js}\nreturn selectMatchingCells;`)(
     { current: state.data },
     (rc) => `${rc.r},${rc.c}`,
     (color) => ['white', '#fff', '#ffffff'].includes(color.toLowerCase()) ? 'rgba(0,0,0,0)' : color.toLowerCase(),
@@ -70,6 +72,7 @@ function keyboardMatchingFunction(state) {
       for (const { path, value } of patches) state.data.progress[path[0]] = value;
       state.selection = state.data.progress.selection;
     },
+    gridHelpers.isFractionalLineSegment, gridHelpers.linePointCells,
   );
 }
 {

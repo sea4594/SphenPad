@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import type { PuzzleProgress } from "../core/model";
-import { IconBackspace, IconCycle } from "./icons";
+import { IconBackspace, IconCycle, IconSettings } from "./icons";
 import { highlightPalettePages, linePalette } from "./toolPalettes";
 
 const alphabetPages: ReadonlyArray<ReadonlyArray<string>> = [
@@ -34,7 +34,8 @@ export function Keyboard(props: {
   onWhite?: () => void;
   onFlipPalette?: () => void;
 
-  onToggleDoubleLine?: () => void;
+  onLineSettings?: () => void;
+  onToggleDoubleLine?: () => void; // Existing creator control.
 }) {
   const { kind, progress } = props;
   const compact = Boolean(props.compact);
@@ -128,9 +129,9 @@ export function Keyboard(props: {
         onClick={() => props.onColor?.("#ffffff")}
         onLongPress={() => props.onColorLongPress?.("#ffffff")}
       />
-      <Key active={progress.lineDoubleMode} className="keyButtonValue" onClick={() => props.onToggleDoubleLine?.()} title="Toggle double-line mode">
-        2x
-      </Key>
+      {props.onLineSettings ? <Key className="keyButtonValue" onClick={props.onLineSettings} title="Line settings">
+        <IconSettings />
+      </Key> : <Key active={progress.lineDoubleMode} className="keyButtonValue" onClick={props.onToggleDoubleLine} title="Toggle double-line mode">2x</Key>}
       <Key className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></Key>
     </Grid3x4>
   );

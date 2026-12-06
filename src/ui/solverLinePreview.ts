@@ -16,6 +16,7 @@ export function solverSegmentKey({ a, b }: Segment): string {
 export function indexSolverLineColors(lines: PuzzleProgress["lines"]): LineColorIndex {
   const index: LineColorIndex = { center: new Map(), edge: new Map() };
   for (const stroke of lines) {
+    if (stroke.freehand) continue;
     const bySegment = index[stroke.kind === "edge" ? "edge" : "center"];
     for (const segment of stroke.segments) {
       const key = solverSegmentKey(segment);
@@ -32,7 +33,7 @@ export function solverLinePreviewLines(progress: PuzzleProgress, segments: Segme
   const matching = (strokeKind: string) => (strokeKind === "edge" ? "edge" : "center") === kind;
   const keys = new Set(segments.map(solverSegmentKey));
   const lines = action === "erase"
-    ? progress.lines.map((stroke) => matching(stroke.kind) ? { ...stroke, segments: stroke.segments.filter((segment) => {
+    ? progress.lines.map((stroke) => !stroke.freehand && matching(stroke.kind) ? { ...stroke, segments: stroke.segments.filter((segment) => {
       const key = solverSegmentKey(segment);
       if (!keys.has(key)) return true;
       return (colors.get(key) ?? []).includes(progress.linePaletteColor) && stroke.color !== progress.linePaletteColor;

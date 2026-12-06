@@ -1,4 +1,4 @@
-import type { PuzzleProgress } from "../../core/model";
+import type { LineStroke, PuzzleProgress } from "../../core/model";
 import type { SudokuPadScene } from "../types/scene";
 import type { PuzzleLogic } from "../types/logic";
 import { computePuzzleConflictCells, computePuzzleConflictMarks } from "./conflicts";
@@ -28,9 +28,10 @@ type Segment = { key: string; a: { r: number; c: number }; b: { r: number; c: nu
 type RenderedSegment = { key: string; nodeA: string; nodeB: string; color: string; a: Point; b: Point; rawA: Point; rawB: Point };
 type LaneConstraint = { a: string; b: string; parity: 0 | 1; weight: number; order: string };
 
-function collectProgressSegments(progress: PuzzleProgress, kind: "center" | "edge"): Segment[] {
+function collectProgressSegments(progress: Pick<PuzzleProgress, "lines">, kind: "center" | "edge"): Segment[] {
   const map = new Map<string, Segment>();
   for (const stroke of progress.lines ?? []) {
+    if (stroke.freehand) continue;
     const resolvedKind = stroke.kind === "edge" ? "edge" : "center";
     if (resolvedKind !== kind) continue;
     for (const segment of stroke.segments ?? []) {
@@ -191,7 +192,23 @@ function tidyProgressLineJunctions(rendered: RenderedSegment[], segmentsByKey: M
   }
 }
 
-export function progressLines(progress: PuzzleProgress): SudokuPadSourceLine[] {
+export type ProgressLineTarget = { kind: "center" | "edge"; key: string; color: string } | { kind: "free"; index: number };
+export type SelectableProgressLine = { line: SudokuPadSourceLine; target: ProgressLineTarget };
+
+export function removeProgressLine(lines: LineStroke[], target: ProgressLineTarget): LineStroke[] {
+  if (target.kind === "free") return lines[target.index]?.freehand ? lines.filter((_, index) => index !== target.index) : lines;
+  let changed = false;
+  const next = lines.map((stroke) => {
+    if (stroke.freehand || (stroke.kind === "edge" ? "edge" : "center") !== target.kind || stroke.color !== target.color) return stroke;
+    const segments = stroke.segments.filter((segment) => lineKey(segment.a, segment.b) !== target.key);
+    if (segments.length === stroke.segments.length) return stroke;
+    changed = true;
+    return { ...stroke, segments };
+  });
+  return changed ? next.filter((stroke) => stroke.segments.length) : lines;
+}
+
+export function progressLines(progress: Pick<PuzzleProgress, "lines">, onTarget?: (entry: SelectableProgressLine) => void): SudokuPadSourceLine[] {
   const lines: SudokuPadSourceLine[] = [];
   const appendKind = (kind: "center" | "edge") => {
     const segments = collectProgressSegments(progress, kind);
@@ -214,9 +231,21 @@ export function progressLines(progress: PuzzleProgress): SudokuPadSourceLine[] {
       });
     }
     if (hasDoubles) tidyProgressLineJunctions(rendered, new Map(segments.map((segment) => [segment.key, segment])), kind, offset);
-    for (const segment of rendered) lines.push({ target: "cell-pen", wayPoints: [segment.a, segment.b], color: segment.color, thickness, className: "sphenpad-user-line" });
+    for (const segment of rendered) {
+      const line: SudokuPadSourceLine = { target: "cell-pen", wayPoints: [segment.a, segment.b], color: segment.color, thickness, className: "sphenpad-user-line" };
+      lines.push(line);
+      onTarget?.({ line, target: { kind, key: segment.key, color: segment.color } });
+    }
   };
   appendKind("center"); appendKind("edge");
+  for (const [index, stroke] of (progress.lines ?? []).entries()) {
+    if (!stroke.freehand) continue;
+    for (const { a, b } of stroke.segments) {
+      const line: SudokuPadSourceLine = { target: "cell-pen", wayPoints: [[a.r, a.c], [b.r, b.c]], color: stroke.color, thickness: 4.544, className: "sphenpad-user-line" };
+      lines.push(line);
+      onTarget?.({ line, target: { kind: "free", index } });
+    }
+  }
   return lines;
 }
 

@@ -47,7 +47,7 @@ const scope = {
   key: 'test', loadedPuzzleKey: 'test', requestedCreatorPlaytest: false, editor: false,
   setData: () => {}, upsertPuzzle: async (_, next, options) => { writes.push({ next, sync: options.sync }); },
   setCompletionOpen: () => {}, setPauseMenuOpen: () => {}, isSolved: () => false, puzzleSolution: () => undefined,
-  selectiveEraseModeRef: ref(false), setSelectiveEraseMode: () => {}, AUTO_IN_PROGRESS_MILLIS: 5000,
+  lineSettingsOpen: false, setLineSettingsOpen: () => {}, selectiveEraseModeRef: ref(false), setSelectiveEraseMode: () => {}, AUTO_IN_PROGRESS_MILLIS: 5000,
   holdDelayRef: ref(), holdIntervalRef: ref(), activeHoldRef: ref(), activeHoldKeyRef: ref(), holdSaveTimerRef: ref(), holdSyncPendingRef: ref(false),
   window: { setTimeout: (f, ms) => schedule(f, ms), setInterval: (f, ms) => schedule(f, ms, true), clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id), addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: (name) => listeners.delete(name) },
 };

@@ -38,6 +38,7 @@ export function makeInitialProgress(def: PuzzleDefinition): PuzzleProgress {
     linePaletteColor: "#ff08ff",
     linePaletteKind: "both",
     lineDoubleMode: false,
+    lineGridSize: 1,
     activeTool: "value",
     paused: true,
   };
