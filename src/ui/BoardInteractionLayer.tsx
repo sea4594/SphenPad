@@ -4,7 +4,8 @@ import type { CellRC, PuzzleProgress } from "../core/model";
 import { SUDOKUPAD_CELL_SIZE } from "../sudokupad/types/scene";
 import { getCellOutline } from "../sudokupad/render/cellOutline";
 import { indexSolverLineColors, paintSolverLinePreview, solverLinePreviewLines, type LineColorIndex } from "./solverLinePreview";
-import { fractionalLineNode, fractionalLineHops, normalizeLineGridSize } from "./solverLineGrid";
+import { fractionalLineNode, fractionalLineHops, normalizeLineGridSize, solverTapTarget } from "./solverLineGrid";
+import { recognizeSolverLineShape } from "./solverLineShape";
 import { progressLines, type SelectableProgressLine } from "../sudokupad/app/progressScene";
 import type { SelectionColor, SelectionOutlineThickness } from "../app/theme";
 
@@ -23,7 +24,13 @@ type DragState = {
   lineGridSize?: number;
   freeLineColor?: string;
   lineAction?: "draw" | "erase";
-  edgeTapCandidate?: { a: CellRC; b: CellRC };
+  shapeRaw?: CellRC[];
+  shapeTimer?: ReturnType<typeof setTimeout>;
+  shapeAnchor?: CellRC;
+  shapeLocked?: "line" | "closed";
+  shapeGridKind?: BoardLineKind;
+  shapeGridLast?: CellRC;
+  tapMoved?: boolean;
   selectionSet?: Set<string>;
   selectionMode?: "replace" | "add" | "remove";
   startedSelected?: boolean;
@@ -102,7 +109,7 @@ export interface BoardInteractionLayerProps {
   lineDeleteMode?: boolean;
   onDeleteLine?: (target: import("../sudokupad/app/progressScene").ProgressLineTarget | null) => void;
   onLineTapCell: (rc: CellRC) => void;
-  onLineTapEdge: (a: CellRC, b: CellRC) => void;
+  onLineTapEdge: (a: CellRC, b: CellRC, point?: CellRC) => void;
   onLineGridTouch?: () => void;
   onNonCellPointerDown?: () => void;
   onDoubleCell: (rc: CellRC, selectionCycleIndex?: number) => void;
@@ -148,25 +155,118 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   }, [props.lineDeleteMode, progress.lines]);
 
   function clearFreeLinePreview() { freeLinePreviewRef.current?.replaceChildren(); }
-  function extendFreeLine(drag: DragState, event: React.PointerEvent<SVGSVGElement>) {
+  function appendFreeSegment(drag: DragState, a: CellRC, b: CellRC) {
+    if (a.r === b.r && a.c === b.c) return;
+    drag.segments.push({ a, b });
+    drag.last = b;
+    drag.moved = true;
     const group = freeLinePreviewRef.current;
+    if (!group) return;
+    const node = group.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "line");
+    node.setAttribute("x1", String(a.c * SUDOKUPAD_CELL_SIZE)); node.setAttribute("y1", String(a.r * SUDOKUPAD_CELL_SIZE));
+    node.setAttribute("x2", String(b.c * SUDOKUPAD_CELL_SIZE)); node.setAttribute("y2", String(b.r * SUDOKUPAD_CELL_SIZE));
+    node.setAttribute("stroke", drag.freeLineColor ?? "#000"); node.setAttribute("stroke-width", "4.544"); node.setAttribute("stroke-linecap", "round");
+    group.appendChild(node);
+  }
+  function extendFreeLine(drag: DragState, event: React.PointerEvent<SVGSVGElement>) {
     for (const point of [...(event.nativeEvent?.getCoalescedEvents?.() ?? []), event]) {
       const p = pointerGridPoint(point.clientX, point.clientY);
       if (!p) continue;
       const next = { r: Math.max(0, Math.min(rows, p.gy)), c: Math.max(0, Math.min(cols, p.gx)) };
-      if (next.r === drag.last.r && next.c === drag.last.c) continue;
-      const a = drag.last;
-      drag.segments.push({ a, b: next });
-      drag.last = next;
-      drag.moved = true;
-      if (!group) continue;
-      // Append only the new segment, without React or re-rendering saved lines.
-      const node = group.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "line");
-      node.setAttribute("x1", String(a.c * SUDOKUPAD_CELL_SIZE)); node.setAttribute("y1", String(a.r * SUDOKUPAD_CELL_SIZE));
-      node.setAttribute("x2", String(next.c * SUDOKUPAD_CELL_SIZE)); node.setAttribute("y2", String(next.r * SUDOKUPAD_CELL_SIZE));
-      node.setAttribute("stroke", drag.freeLineColor ?? "#000"); node.setAttribute("stroke-width", "4.544"); node.setAttribute("stroke-linecap", "round");
-      group.appendChild(node);
+      if (drag.shapeGridKind && drag.shapeGridLast) {
+        const start = pointerGridPoint(drag.lastClientX, drag.lastClientY) ?? p;
+        const kind = drag.shapeGridKind, offset = kind === "center" ? .5 : 0;
+        const hops = fractionalLineHops(drag.shapeGridLast, start, p, kind, drag.lineGridSize ?? 1, rows, cols);
+        for (const hop of hops) {
+          appendFreeSegment(drag, drag.last, { r: hop.r + offset, c: hop.c + offset });
+          drag.shapeGridLast = hop;
+        }
+      } else appendFreeSegment(drag, drag.last, next);
+      drag.lastClientX = point.clientX; drag.lastClientY = point.clientY;
     }
+  }
+
+  function clearShapeHold(drag: DragState | null) {
+    if (drag?.shapeTimer !== undefined) { clearTimeout(drag.shapeTimer); drag.shapeTimer = undefined; }
+  }
+
+  function snapHeldShape(drag: DragState) {
+    if (dragRef.current !== drag || !drag.shapeRaw || !drag.moved || drag.shapeLocked || drag.lineAction === "erase") return;
+    const shape = recognizeSolverLineShape(drag.shapeRaw);
+    if (!shape || (drag.lineKind && drag.path.length !== drag.segments.length + 1)) return;
+    const current = props.getCurrentProgress?.() ?? props.progress;
+    // Keep straight lattice-aligned lines in the normal segment format, so
+    // double-line and draw-to-erase still work exactly as before.
+    if (shape.kind === "line" && drag.lineKind) {
+      const kind = drag.lineKind, size = drag.lineGridSize ?? 1;
+      const a = drag.path[0], b = drag.last;
+      const dr = Math.round((b.r - a.r) * size), dc = Math.round((b.c - a.c) * size);
+      const steps = Math.max(Math.abs(dr), Math.abs(dc));
+      if (steps && (!dr || !dc || Math.abs(dr) === Math.abs(dc))) {
+        const path = Array.from({ length: steps + 1 }, (_, i) => ({ r: Math.round((a.r + Math.sign(dr) * i / size) * 48) / 48, c: Math.round((a.c + Math.sign(dc) * i / size) * 48) / 48 }));
+        const segments = path.slice(1).map((p, i) => ({ a: path[i], b: p }));
+        if (!segments.every(segment => segmentAction(segment, kind) === "draw")) return;
+        drag.path = path; drag.segments = segments; drag.lineAction = "draw"; drag.shapeLocked = "line";
+        updateSolverLinePreview(drag);
+        return;
+      }
+      if (!steps) return;
+      // Non-45-degree straight lines have no adjacent-node representation.
+      // Use exact geometry, retaining the lattice endpoint for continuation.
+      const offset = kind === "center" ? .5 : 0;
+      shape.points = [a, b].map(p => ({ r: p.r + offset, c: p.c + offset }));
+      drag.shapeGridKind = kind; drag.shapeGridLast = b;
+    }
+    // Curves and rotated rectangles require geometric strokes. Avoid snapping
+    // an existing double lane into a single geometric line.
+    if (drag.lineKind && current.lineDoubleMode && drag.segments.some(segment => (lineColorIndex(current)[drag.lineKind!].get(segKey(segment.a, segment.b)) ?? []).length)) return;
+    if (shape.points.some(p => p.r < -1e-6 || p.c < -1e-6 || p.r > rows + 1e-6 || p.c > cols + 1e-6)) return;
+    drag.shapeLocked = shape.kind === "line" ? "line" : "closed";
+    drag.freeLineColor = drag.freeLineColor ?? current.linePaletteColor;
+    drag.lineKind = undefined; drag.segments = []; drag.last = shape.points[0];
+    clearSolverLinePreview(); clearFreeLinePreview();
+    for (let i = 1; i < shape.points.length; i++) appendFreeSegment(drag, shape.points[i - 1], shape.points[i]);
+  }
+
+  /** Observe movement without putting timers, React, or saving on the paint path. */
+  function trackShapeGesture(drag: DragState, event: React.PointerEvent<SVGSVGElement>): boolean {
+    if (!drag.shapeRaw) return true; // Creator and legacy test fixtures.
+    if (drag.shapeLocked === "closed") return false;
+    if (drag.lineAction === "erase") { clearShapeHold(drag); return true; }
+    let restartHold = false;
+    for (const sample of [...(event.nativeEvent?.getCoalescedEvents?.() ?? []), event]) {
+      const p = pointerGridPoint(sample.clientX, sample.clientY);
+      if (!p) continue;
+      const next = { r: Math.max(0, Math.min(rows, p.gy)), c: Math.max(0, Math.min(cols, p.gx)) };
+      const distance = (a: CellRC, b: CellRC) => Math.hypot(a.r - b.r, a.c - b.c);
+      if (drag.shapeLocked) {
+        // Ignore stationary release/jitter after snapping; a deliberate move
+        // continues from the perfect line's endpoint, not the raw endpoint.
+        if (drag.shapeAnchor && distance(next, drag.shapeAnchor) <= .035) continue;
+        drag.shapeAnchor = undefined;
+        return true;
+      }
+      const last = drag.shapeRaw[drag.shapeRaw.length - 1];
+      if (distance(next, last) > .005) drag.shapeRaw.push(next);
+      if (distance(next, drag.shapeRaw[0]) > .035) drag.tapMoved = true;
+      if (drag.tapMoved && (!drag.shapeAnchor || distance(next, drag.shapeAnchor) > .035)) {
+        drag.shapeAnchor = next;
+        restartHold = true;
+      }
+    }
+    if (restartHold) {
+      clearShapeHold(drag);
+      drag.shapeTimer = setTimeout(() => { drag.shapeTimer = undefined; snapHeldShape(drag); }, 1500);
+    }
+    return drag.shapeLocked ? !drag.shapeAnchor : Boolean(drag.tapMoved);
+  }
+
+  function commitLineTap(drag: DragState) {
+    const p = pointerGridPoint(drag.startClientX, drag.startClientY);
+    const target = p && solverTapTarget(p, rows, cols);
+    if (!target) return;
+    if ("cell" in target) props.onLineTapCell(target.cell);
+    else props.onLineTapEdge(target.a, target.b, target.point);
   }
   const lineColorIndexRef = useRef<{ lines: PuzzleProgress["lines"]; index: LineColorIndex } | null>(null);
   const linePreviewActiveRef = useRef(false);
@@ -250,6 +350,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
 
   useEffect(() => () => {
     if (longPressRef.current) clearInterval(longPressRef.current);
+    clearShapeHold(dragRef.current);
     if (selectionPreviewRafRef.current !== null) window.cancelAnimationFrame(selectionPreviewRafRef.current);
   }, []);
 
@@ -734,6 +835,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     const progress = props.getCurrentProgress?.() ?? props.progress;
     if (!interactive) return;
     clearLongPress();
+    clearShapeHold(dragRef.current);
     captureDragTransform();
     if (event.button === 0 && props.creatorEditPath?.length && props.onCreatorEditPathPoint) {
       const pathPointIndex = creatorPathHandleIndex(event.clientX, event.clientY);
@@ -821,7 +923,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     }
     const cell = cellAt(event.clientX, event.clientY);
     const linePoint = !cell && progress.activeTool === "line" && props.onFreeLine ? pointerGridPoint(event.clientX, event.clientY) : null;
-    const onOuterLine = linePoint && linePoint.gx >= 0 && linePoint.gx <= cols && linePoint.gy >= 0 && linePoint.gy <= rows;
+    const onOuterLine = linePoint && linePoint.gx >= -.2 && linePoint.gx <= cols + .2 && linePoint.gy >= -.2 && linePoint.gy <= rows + .2;
     if (!cell && !onOuterLine) { props.onNonCellPointerDown?.(); return; }
     event.currentTarget.setPointerCapture(event.pointerId);
     const p = gridPoint(event.clientX, event.clientY)!;
@@ -840,8 +942,8 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       const size = props.onFreeLine ? normalizeLineGridSize(progress.lineGridSize) : 1;
       const point = pointerGridPoint(event.clientX, event.clientY);
       if (size === "free" && point) {
-        const start = { r: point.gy, c: point.gx };
-        dragRef.current = { last: start, path: [start], segments: [], moved: false, freeLineColor: progress.linePaletteColor,
+        const start = { r: Math.max(0, Math.min(rows, point.gy)), c: Math.max(0, Math.min(cols, point.gx)) };
+        dragRef.current = { last: start, path: [start], segments: [], moved: false, freeLineColor: progress.linePaletteColor, shapeRaw: [start], shapeAnchor: start,
           startClientX: event.clientX, startClientY: event.clientY, lastClientX: event.clientX, lastClientY: event.clientY };
         clearFreeLinePreview();
         return;
@@ -852,13 +954,15 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       const start = resolution > 1 && point ? fractionalLineNode(point, kind, resolution, rows, cols) : kind === "edge"
         ? nearestCornerNodeCircle(event.clientX, event.clientY) ?? nearestCornerNodeLoose(event.clientX, event.clientY)
         : nearestCenter(event.clientX, event.clientY);
-      if (!start) return;
+      const initial = start ?? (point && props.onFreeLine ? fractionalLineNode(point, kind, resolution, rows, cols) : null);
+      if (!initial) return;
+      const raw = point ? { r: Math.max(0, Math.min(rows, point.gy)), c: Math.max(0, Math.min(cols, point.gx)) } : undefined;
       dragRef.current = {
-        last: start, path: [start], segments: [], moved: false, lineKind: kind, lineGridSize: resolution,
-        edgeTapCandidate: resolution === 1 && kind === "edge" ? pickEdge(event.clientX, event.clientY) ?? undefined : undefined,
+        last: initial, path: [initial], segments: [], moved: false, lineKind: kind, lineGridSize: resolution,
+        ...(props.onFreeLine && raw ? { shapeRaw: [raw], shapeAnchor: raw } : {}),
         startClientX: event.clientX, startClientY: event.clientY,
         lastClientX: event.clientX, lastClientY: event.clientY,
-        visited: new Set([keyOf(start)]),
+        visited: new Set([keyOf(initial)]),
       };
       clearSolverLinePreview();
       return;
@@ -944,6 +1048,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       setPreview({ segments: [...drag.segments], kind: "center", action: "draw" });
       return;
     }
+    if ((drag.freeLineColor !== undefined || drag.lineKind) && !trackShapeGesture(drag, event)) return;
     if (drag.freeLineColor !== undefined) { extendFreeLine(drag, event); return; }
     if (drag.lineKind) {
       const kind = drag.lineKind;
@@ -1054,19 +1159,23 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       return;
     }
     if (drag.freeLineColor !== undefined) {
-      extendFreeLine(drag, event);
+      onPointerMove(event);
+      clearShapeHold(drag);
       if (drag.segments.length) props.onFreeLine?.(drag.segments, drag.freeLineColor);
+      else if (!drag.tapMoved && drag.shapeRaw) commitLineTap(drag);
       clearFreeLinePreview(); dragRef.current = null; dragTransformRef.current = null;
       return;
     }
     if (drag.lineKind || (props.getCurrentProgress && (event.clientX !== drag.lastClientX || event.clientY !== drag.lastClientY))) onPointerMove(event);
     if (drag.lineKind) {
+      clearShapeHold(drag);
       const kind = drag.lineKind;
       if (drag.moved && drag.segments.length && drag.lineAction) props.onLineStroke(drag.segments, kind, drag.lineAction);
-      else if (!drag.moved && (drag.lineGridSize ?? 1) === 1 && kind === "edge") {
-        const edge = drag.edgeTapCandidate ?? pickEdge(event.clientX, event.clientY, 0.54);
+      else if (!drag.moved && !drag.tapMoved && drag.shapeRaw) commitLineTap(drag);
+      else if (!drag.shapeRaw && !drag.moved && kind === "edge") {
+        const edge = pickEdge(event.clientX, event.clientY, 0.54);
         if (edge) props.onLineTapEdge(edge.a, edge.b);
-      } else if (!drag.moved && (drag.lineGridSize ?? 1) === 1) {
+      } else if (!drag.shapeRaw && !drag.moved) {
         const cell = cellAt(event.clientX, event.clientY);
         if (cell) props.onLineTapCell(cell);
       }
@@ -1102,6 +1211,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     // A second touch cancels a pending edit without committing selection,
     // a partial line, or an object relocation.
     if (dragRef.current?.freeLineColor !== undefined) clearFreeLinePreview();
+    clearShapeHold(dragRef.current);
     clearLongPress();
     dragRef.current = null;
     dragTransformRef.current = null;
@@ -1121,6 +1231,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   function cancel() {
     clearLongPress();
     const drag = dragRef.current;
+    clearShapeHold(drag);
     if (drag?.freeLineColor !== undefined) clearFreeLinePreview();
     if (drag?.selectionSet) publishSelection([...drag.selectionSet].map(rcFromKey));
     dragRef.current = null;

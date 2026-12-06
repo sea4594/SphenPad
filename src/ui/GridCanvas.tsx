@@ -54,7 +54,7 @@ export interface GridCanvasProps {
   lineDeleteMode?: boolean;
   onDeleteLine?: (target: import("../sudokupad/app/progressScene").ProgressLineTarget | null) => void;
   onLineTapCell: (rc: CellRC) => void;
-  onLineTapEdge: (a: CellRC, b: CellRC) => void;
+  onLineTapEdge: (a: CellRC, b: CellRC, point?: CellRC) => void;
   onLineGridTouch?: () => void;
   onNonCellPointerDown?: () => void;
   onDoubleCell: (rc: CellRC, selectionCycleIndex?: number) => void;

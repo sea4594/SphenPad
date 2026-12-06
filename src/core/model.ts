@@ -36,6 +36,8 @@ export type LineCenterMark = {
 };
 
 export type LineEdgeMark = {
+  kind?: "circle" | "x"; // Old marks default to X.
+  point?: CellRC; // Absolute grid coordinate for a corner or perimeter mark.
   a: CellRC;
   b: CellRC;
   color: string;

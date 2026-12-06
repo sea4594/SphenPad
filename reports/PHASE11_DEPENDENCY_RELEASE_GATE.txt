@@ -1,4 +1,4 @@
-Phase 11 dependency-backed release gate — 2026-12-06T15:45:35Z
+Phase 11 dependency-backed release gate — 2026-12-06T19:24:21Z
 Node: v20.20.2
 npm: 10.8.2
 
@@ -37,7 +37,7 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
   161:9  warning  The 'setColor' function makes the dependencies of useMemo Hook (at line 235) change on every render. Move it inside the useMemo callback. Alternatively, wrap the definition of 'setColor' in its own useCallback() Hook  react-hooks/exhaustive-deps
 
 /Users/sea/Desktop/SphenPad/src/ui/BoardInteractionLayer.tsx
-  208:6  warning  React Hook useLayoutEffect has a missing dependency: 'updateSolverLinePreview'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  308:6  warning  React Hook useLayoutEffect has a missing dependency: 'updateSolverLinePreview'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
 /Users/sea/Desktop/SphenPad/src/ui/CtCArchivePage.tsx
   651:6  warning  React Hook useEffect has a missing dependency: 'refreshRows'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
@@ -65,23 +65,23 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
 
 vite v7.3.1 building client environment for production...
 transforming...
-✓ 191 modules transformed.
+✓ 192 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                                2.05 kB │ gzip:   0.88 kB
 dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
 dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
 dist/assets/index-Bks0kLu0.css               100.73 kB │ gzip:  17.18 kB
-dist/assets/persistence-CP4-4ZUc.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-CS6Ni0kZ.js      6.16 kB │ gzip:   2.20 kB
-dist/assets/PuzzleEditorPage-mUui1pU6.js     199.58 kB │ gzip:  57.33 kB
-dist/assets/index-BhnrDd9L.js              1,199.64 kB │ gzip: 366.50 kB
+dist/assets/persistence-Cq8ccsNp.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-4jRSngtD.js      6.16 kB │ gzip:   2.20 kB
+dist/assets/PuzzleEditorPage-B80am3Aj.js     199.58 kB │ gzip:  57.33 kB
+dist/assets/index-B0it_ywV.js              1,205.94 kB │ gzip: 368.88 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 5.42s
+✓ built in 5.06s
 [5/11] Complete Phase 11 creator regression matrix
 
 > sphenpad@0.0.0 test-creator-phase11
@@ -185,6 +185,8 @@ Creator gesture polish: hold preview, high-resolution line sweep, pan/pinch safe
 Rapid solver input: same-render keys, tool/selection changes, line edits, 21-step held undo/redo, and final sync passed
 Solver line preview: synchronous draw/erase, unchanged SVG nodes, backtracking, coalesced turns, final sample, double lanes and one commit per stroke passed
 Line settings: all subdivisions, immediate draw/backtrack/erase/double, coalesced unsnapped freehand, per-lane and whole freehand deletion passed
+Scaled circular nodes, diagonal hops, 1.5s shape recognition, continuation, cancellation, irregular paths and all-grid tap targets passed
+Edge O and boundary X committed renderer geometry passed
 
 > sphenpad@0.0.0 test-phase11-reported-puzzles
 > tsx scripts/test-phase11-reported-puzzles.ts
@@ -232,7 +234,7 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > sphenpad@0.0.0 write-phase11-release-hashes
 > node scripts/write-phase11-release-hashes.mjs
 
-Phase 11 release hash manifest: PASS (10794 production inputs, 28 creator tests, 10642 built files)
-releaseContentSha256=d20f3f8ddced55acf7fc9abac4afd8a818abe3f8b9394c96ed9718d38022a170
+Phase 11 release hash manifest: PASS (10795 production inputs, 28 creator tests, 10642 built files)
+releaseContentSha256=ac55837bc5cc94b22c4a95f887ff7ca6cef7377a4c82ffe4a6fb3c606b6bc0c4
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

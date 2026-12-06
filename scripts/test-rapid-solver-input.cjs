@@ -77,6 +77,16 @@ api.onLineTapCell({ r: 0, c: 0 }); api.onLineTapCell({ r: 0, c: 1 }); api.onLine
 assert.equal(progress().lineCenterMarks.length, 2); assert.equal(progress().lineCenterMarks[0].kind, 'x');
 api.onLineTapEdge({r:0,c:0},{r:0,c:1}); api.onLineTapEdge({r:1,c:0},{r:1,c:1});
 assert.equal(progress().lineEdgeMarks.length, 2);
+api.onLineTapEdge({r:0,c:0},{r:0,c:1});
+assert.equal(progress().lineEdgeMarks[0].kind, 'circle', 'interior edge X cycles to O');
+api.onLineTapEdge({r:0,c:0},{r:0,c:1});
+assert.equal(progress().lineEdgeMarks.length, 1, 'interior edge O cycles to empty');
+const a={r:0,c:0}, corner={r:0,c:0}, perimeter={r:0,c:.5};
+api.onLineTapEdge(a,a,corner); api.onLineTapEdge(a,a,perimeter);
+assert.equal(progress().lineEdgeMarks.length,3,'corner and perimeter markers are distinct');
+api.onLineTapEdge(a,a,corner);
+assert.equal(progress().lineEdgeMarks.length,2,'corner toggles off without changing perimeter marker');
+assert.deepEqual(progress().lineEdgeMarks.at(-1).point,perimeter);
 api.onLineStroke([{a:{r:0,c:0},b:{r:0,c:1}}], 'center', 'draw'); api.onLineStroke([{a:{r:1,c:0},b:{r:1,c:1}}], 'center', 'draw');
 assert.equal(progress().lines.length, 2);
 api.setActiveTool('value'); api.setSelection([{r:1,c:1}]);

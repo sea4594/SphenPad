@@ -17,15 +17,16 @@ function load(relative) {
   return exports;
 }
 const preview = load('src/ui/solverLinePreview.ts');
-const { progressLines, removeProgressLine } = load('src/sudokupad/app/progressScene.ts');
+const { progressLines, removeProgressLine, sceneWithPuzzleProgress } = load('src/sudokupad/app/progressScene.ts');
 const grid = load('src/ui/solverLineGrid.ts');
+const shape = load('src/ui/solverLineShape.ts');
 const board = ts.createSourceFile('BoardInteractionLayer.tsx', fs.readFileSync(path.join(root, 'src/ui/BoardInteractionLayer.tsx'), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 assert.equal(board.parseDiagnostics.length, 0);
 function extract(name) {
   function find(node) { return ts.isFunctionDeclaration(node) && node.name?.text === name ? node : ts.forEachChild(node, find); }
   const fn = find(board); assert.ok(fn, name); return fn.getText(board);
 }
-const names = ['keyOf','segKey','lineColorIndex','clearSolverLinePreview','clearFreeLinePreview','extendFreeLine','updateSolverLinePreview','segmentAction','centerLineHopsFromPointer','edgeLineHopsFromPointer','onPointerMove','onPointerUp','abortForNavigation'];
+const names = ['keyOf','segKey','lineColorIndex','clearSolverLinePreview','clearFreeLinePreview','appendFreeSegment','extendFreeLine','clearShapeHold','snapHeldShape','trackShapeGesture','commitLineTap','updateSolverLinePreview','segmentAction','centerLineHopsFromPointer','edgeLineHopsFromPointer','onPointerMove','onPointerUp','abortForNavigation'];
 const compiled = compile(names.map(extract).join('\n'));
 const cell = (r,c) => ({r,c});
 const seg = (r,c,r2,c2) => ({a:cell(r,c),b:cell(r2,c2)});
@@ -54,14 +55,16 @@ function fixture(kind, lines = [], color = '#000000', double = false) {
   const progress = { activeTool: 'line', lines, linePaletteColor: color, lineDoubleMode: double, multiSelect: false };
   const group = groupFixture(), freeGroup = groupFixture(), classes = new Set(), commits = [];
   const refs = { dragRef: {current:drag}, lineColorIndexRef: {current:null}, linePreviewRef: {current:group}, freeLinePreviewRef: {current:freeGroup}, linePreviewActiveRef: {current:false}, dragTransformRef: {current:null}, selectionPreviewRafRef: {current:null}, pendingSelectionPreviewRef: {current:null}, tapRef: {current:null} };
-  const props = { progress, getCurrentProgress: () => progress, onLineStroke: (...args) => commits.push(args), onFreeLine: (...args) => commits.push(args) };
-  const scope = { ...preview, ...grid, ...refs, props, interactive: true, rows: 9, cols: 9, SUDOKUPAD_CELL_SIZE: 64, svg: {classList:{ add:k=>classes.add(k), remove:k=>classes.delete(k), contains:k=>classes.has(k) }},
+  const props = { progress, getCurrentProgress: () => progress, onLineStroke: (...args) => commits.push(args), onFreeLine: (...args) => commits.push(args), onLineTapCell: (...args) => commits.push(['cell',...args]), onLineTapEdge: (...args) => commits.push(['edge',...args]) };
+  const timers = new Map(); let time = 0, timerId = 0;
+  const advance = ms => { time += ms; for (const [id,t] of [...timers]) if (t.at <= time) { timers.delete(id); t.fn(); } };
+  const scope = { ...preview, ...grid, ...shape, ...refs, setTimeout: (fn,ms) => { const id = ++timerId; timers.set(id,{fn,at:time+ms}); return id; }, clearTimeout: id => timers.delete(id), props, interactive: true, rows: 9, cols: 9, SUDOKUPAD_CELL_SIZE: 64, svg: {classList:{ add:k=>classes.add(k), remove:k=>classes.delete(k), contains:k=>classes.has(k) }},
     pointerGridPoint: (gx,gy)=>({gx,gy}), inCellBounds: (r,c)=>r>=0&&c>=0&&r<9&&c<9, inCornerBounds: (r,c)=>r>=0&&c>=0&&r<=9&&c<=9, LINE_NODE_RADIUS: .5,
     clearLongPress: () => {}, cellAt: () => start, setSelectionPreview: () => {}, setCreatorPointPreview: () => {}, setCreatorEditPathPreview: () => {},
     setPreview: () => {}, window: {cancelAnimationFrame: () => {}} };
   const api = new Function(...Object.keys(scope), `${compiled}\nreturn {${names.join(',')}};`)(...Object.values(scope));
   const event = (x,y,points=[]) => ({clientX:x+offset, clientY:y+offset, pointerType:'mouse', nativeEvent:{getCoalescedEvents:()=>points.map(([px,py])=>({clientX:px+offset,clientY:py+offset}))}});
-  return { api, drag, group, freeGroup, classes, commits, progress, event, refs };
+  return { api, drag, group, freeGroup, classes, commits, progress, event, refs, advance, timers };
 }
 for (const kind of ['center','edge']) {
   const f = fixture(kind);
@@ -155,3 +158,117 @@ assert.deepEqual(removeProgressLine(drawn,targets.find(t=>t.target.kind==='cente
 assert.deepEqual(removeProgressLine(drawn,targets.at(-1).target),drawn.slice(0,2),'selecting any freehand segment removes the whole stroke');
 assert.deepEqual(preview.indexSolverLineColors([rawStroke]).center.size,0,'freehand must not participate in snapped erase/double mode');
 console.log('Line settings: all subdivisions, immediate draw/backtrack/erase/double, coalesced unsnapped freehand, per-lane and whole freehand deletion passed');
+
+// Circular hit regions scale with the subdivision and do not force an
+// axis-aligned hop while the pointer is in a diagonal gap.
+for (const size of [2,3,4,6,8]) for (const kind of ['center','edge']) {
+  const o = kind === 'center' ? .5/size : 0;
+  const start = grid.fractionalLineNode({gx:o,gy:o},kind,size,9,9);
+  const p = (x,y) => ({gx:o+x/size,gy:o+y/size});
+  assert.deepEqual(grid.fractionalLineHops(start,p(0,0),p(.5,.5),kind,size,9,9),[], 'diagonal gap must not produce a square-zone hop');
+  const hops = grid.fractionalLineHops(start,p(0,0),p(3,3),kind,size,9,9);
+  assert.equal(hops.length,3);
+  for (let i=0;i<hops.length;i++) {
+    assert.ok(Math.abs(hops[i].r-start.r-(i+1)/size)<1e-10);
+    assert.ok(Math.abs(hops[i].c-start.c-(i+1)/size)<1e-10);
+  }
+}
+// The timer executes the real pointer handlers and previews, with no React
+// rerender. A snapped stroke is committed only on release, including its tail.
+function heldFree(start) {
+  const f = fixture('edge');
+  Object.assign(f.drag,{lineKind:undefined,freeLineColor:'#000000',last:start,path:[start],segments:[],shapeRaw:[start],shapeAnchor:start,startClientX:start.c,startClientY:start.r,lastClientX:start.c,lastClientY:start.r});
+  return f;
+}
+const hold = heldFree(cell(2,1));
+hold.api.onPointerMove(hold.event(2,2.07));
+hold.api.onPointerMove(hold.event(3,1.96));
+hold.advance(1499);
+assert.equal(hold.freeGroup.children.length,2);
+assert.equal(hold.drag.shapeLocked,undefined);
+hold.advance(1);
+assert.equal(hold.drag.shapeLocked,'line');
+assert.equal(hold.freeGroup.children.length,1);
+assert.deepEqual(hold.drag.segments,[seg(2,1,1.96,3)]);
+assert.equal(hold.commits.length,0);
+hold.api.onPointerMove(hold.event(3,1.97));
+assert.equal(hold.drag.segments.length,1,'stationary jitter after snap must not add a tail');
+hold.api.onPointerMove(hold.event(4,3));
+hold.api.onPointerUp(hold.event(4,3));
+assert.deepEqual(hold.commits[0][0],[seg(2,1,1.96,3),seg(1.96,3,3,4)]);
+assert.equal(hold.timers.size,0);
+const snapped = fixture('center');
+Object.assign(snapped.drag,{shapeRaw:[cell(.5,.5)],shapeAnchor:cell(.5,.5),lineGridSize:1});
+snapped.api.onPointerMove(snapped.event(1,.08));
+snapped.api.onPointerMove(snapped.event(2,0));
+snapped.advance(1500);
+assert.equal(snapped.drag.shapeLocked,'line');
+assert.equal(snapped.drag.lineKind,'center');
+snapped.api.onPointerMove(snapped.event(2,1));
+snapped.api.onPointerUp(snapped.event(2,1));
+assert.deepEqual(snapped.commits[0],[[seg(0,0,0,1),seg(0,1,0,2),seg(0,2,1,2)],'center','draw']);
+const circle = Array.from({length:65},(_,i)=>cell(4+Math.sin(i*Math.PI/32)*(1+.025*Math.sin(i*2)),4+Math.cos(i*Math.PI/32)*(1+.025*Math.sin(i*2))));
+const rect=[cell(1,1),cell(1.03,2),cell(1,3),cell(2,3.04),cell(3,3),cell(3.03,2),cell(3,1),cell(2,1.03),cell(1,1)];
+for (const [path,kind] of [[circle,'circle'],[rect,'rectangle']]) {
+  const result=shape.recognizeSolverLineShape(path);
+  assert.equal(result?.kind,kind);
+  assert.deepEqual(result.points[0],result.points.at(-1));
+  const f=heldFree(path[0]);
+  for (const p of path.slice(1)) f.api.onPointerMove(f.event(p.c,p.r));
+  f.advance(1500);
+  assert.equal(f.drag.shapeLocked,'closed');
+  assert.equal(f.freeGroup.children.length,result.points.length-1);
+  f.api.onPointerMove(f.event(6,6));
+  f.api.onPointerUp(f.event(6,6));
+  assert.equal(f.commits.length,1);
+  assert.equal(f.commits[0][0].length,result.points.length-1);
+}
+const irregular=[cell(1,1),cell(2,3),cell(3,1),cell(4,4),cell(5,2)];
+assert.equal(shape.recognizeSolverLineShape(irregular),null);
+const nonShape=heldFree(irregular[0]);
+for(const p of irregular.slice(1)) nonShape.api.onPointerMove(nonShape.event(p.c,p.r));
+nonShape.advance(1500);
+assert.equal(nonShape.drag.shapeLocked,undefined);
+assert.equal(nonShape.freeGroup.children.length,4);
+nonShape.api.abortForNavigation();
+assert.equal(nonShape.timers.size,0); assert.equal(nonShape.commits.length,0);
+const cancelHold=heldFree(cell(1,1)); cancelHold.api.onPointerMove(cancelHold.event(3,1));
+cancelHold.api.abortForNavigation(); cancelHold.advance(1500);
+assert.equal(cancelHold.freeGroup.children.length,0);
+const eraseHold=fixture('center',[{kind:'center',color:'#000000',segments:[seg(0,0,0,1)]}]);
+Object.assign(eraseHold.drag,{shapeRaw:[cell(.5,.5)],shapeAnchor:cell(.5,.5)});
+eraseHold.api.onPointerMove(eraseHold.event(1,0)); eraseHold.advance(1500);
+assert.equal(eraseHold.drag.shapeLocked,undefined,'never convert erase gesture to a shape');
+// Mark locations are chosen from the full-cell lattice even when freehand or
+// a different line type is active. Corners and all four boundaries are exact.
+const targetsToTest=[
+  [cell(.5,.5),['cell',cell(0,0)]],
+  [cell(.5,1),['edge',cell(0,0),cell(0,1),undefined]],
+  [cell(1,.5),['edge',cell(0,0),cell(1,0),undefined]],
+  [cell(0,.5),['edge',cell(0,0),cell(0,0),cell(0,.5)]],
+  [cell(.5,0),['edge',cell(0,0),cell(0,0),cell(.5,0)]],
+  [cell(9,8.5),['edge',cell(8,8),cell(8,8),cell(9,8.5)]],
+  [cell(8.5,9),['edge',cell(8,8),cell(8,8),cell(8.5,9)]],
+  [cell(1,1),['edge',cell(1,1),cell(1,1),cell(1,1)]],
+  [cell(9,9),['edge',cell(8,8),cell(8,8),cell(9,9)]],
+];
+for (const [p,expected] of targetsToTest) for (const size of grid.LINE_GRID_SIZES) for (const kind of ['center','edge']) {
+  const f=size==='free'?heldFree(p):fixture(kind);
+  Object.assign(f.drag,{shapeRaw:[p],shapeAnchor:p,lineGridSize:size==='free'?undefined:size,startClientX:p.c,startClientY:p.r,lastClientX:p.c,lastClientY:p.r});
+  const event={clientX:p.c,clientY:p.r,pointerType:'mouse',nativeEvent:{getCoalescedEvents:()=>[]}};
+  f.api.onPointerUp(event);
+  assert.deepEqual(f.commits,[expected],`tap at ${JSON.stringify(p)} in ${kind}/${size}`);
+}
+console.log('Scaled circular nodes, diagonal hops, 1.5s shape recognition, continuation, cancellation, irregular paths and all-grid tap targets passed');
+
+const markScene = sceneWithPuzzleProgress({rows:2,cols:2,cells:[[{},{}],[{},{}]],lines:[],overlays:[],metadata:{}}, {
+  cells:[],lines:[],lineCenterMarks:[],lineEdgeMarks:[
+    {a:cell(0,0),b:cell(0,1),kind:'circle',color:'#000'},
+    {a:cell(0,0),b:cell(0,0),point:cell(0,.5),color:'#000'},
+    {a:cell(1,1),b:cell(1,1),point:cell(2,2),color:'#000'},
+  ],status:'in_progress'
+},undefined,false);
+assert.deepEqual(markScene.overlays[0].center,[.5,1]);
+assert.deepEqual(markScene.lines[0].wayPoints,[[-.11,.39],[.11,.61]],'perimeter X must straddle the grid border');
+assert.deepEqual(markScene.lines[2].wayPoints,[[1.89,1.89],[2.11,2.11]],'corner X must be centered on the exact corner');
+console.log('Edge O and boundary X committed renderer geometry passed');

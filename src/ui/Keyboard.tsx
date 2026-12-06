@@ -129,7 +129,7 @@ export function Keyboard(props: {
         onClick={() => props.onColor?.("#ffffff")}
         onLongPress={() => props.onColorLongPress?.("#ffffff")}
       />
-      {props.onLineSettings ? <Key className="keyButtonValue" onClick={props.onLineSettings} title="Line settings">
+      {props.onLineSettings ? <Key className="keyButtonValue keyButtonCycleIcon" onClick={props.onLineSettings} title="Line settings">
         <IconSettings />
       </Key> : <Key active={progress.lineDoubleMode} className="keyButtonValue" onClick={props.onToggleDoubleLine} title="Toggle double-line mode">2x</Key>}
       <Key className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></Key>

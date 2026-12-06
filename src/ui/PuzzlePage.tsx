@@ -409,7 +409,7 @@ function migrateProgressToDefinition(oldData: PersistedPuzzle, nextDef: PuzzleDe
     storedSelectionWhenLineTool: old.storedSelectionWhenLineTool?.filter((rc) => inBoundsFor(nextDef, rc)),
     lines,
     lineCenterMarks: old.lineCenterMarks.filter((m) => inBoundsFor(nextDef, m.rc)),
-    lineEdgeMarks: old.lineEdgeMarks.filter((m) => inBoundsFor(nextDef, m.a) && inBoundsFor(nextDef, m.b)),
+    lineEdgeMarks: old.lineEdgeMarks.filter((m) => inBoundsFor(nextDef, m.a) && inBoundsFor(nextDef, m.b) && (!m.point || (m.point.r >= 0 && m.point.c >= 0 && m.point.r <= nextDef.rows && m.point.c <= nextDef.cols))),
   };
 }
 
@@ -2019,7 +2019,11 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const centerMarks = progress.lineCenterMarks.filter((m) => !selectedSet.has(rcKey(m.rc)));
     if (centerMarks.length !== progress.lineCenterMarks.length) patches.push(patchAt(progress, ["lineCenterMarks"], centerMarks));
 
-    const edgeMarks = progress.lineEdgeMarks.filter((m) => !edgeLikeTouchesSelection(m.a, m.b, selectedSet, rows, cols));
+    const edgeMarks = progress.lineEdgeMarks.filter((m) => {
+      const point = m.point;
+      return point ? !sel.some(rc => point.r >= rc.r && point.r <= rc.r + 1 && point.c >= rc.c && point.c <= rc.c + 1)
+        : !edgeLikeTouchesSelection(m.a, m.b, selectedSet, rows, cols);
+    });
     if (edgeMarks.length !== progress.lineEdgeMarks.length) patches.push(patchAt(progress, ["lineEdgeMarks"], edgeMarks));
 
     return patches;
@@ -2081,17 +2085,17 @@ export function PuzzlePage(props: { editor?: boolean }) {
     pushPatch(patchAt(data.progress, ["lineCenterMarks"], next));
   }
 
-  function onLineTapEdge(a: CellRC, b: CellRC) {
+  function onLineTapEdge(a: CellRC, b: CellRC, point?: CellRC) {
     const data = latestDataRef.current;
     if (!data) return;
     const key = segKey(a, b);
-    const idx = data.progress.lineEdgeMarks.findIndex((m) => segKey(m.a, m.b) === key);
-    if (idx >= 0) {
-      const next = data.progress.lineEdgeMarks.filter((_, i) => i !== idx);
-      pushPatch(patchAt(data.progress, ["lineEdgeMarks"], next));
-      return;
-    }
-    const next = [...data.progress.lineEdgeMarks, { a, b, color: data.progress.linePaletteColor }];
+    const idx = data.progress.lineEdgeMarks.findIndex((m) => point
+      ? m.point?.r === point.r && m.point?.c === point.c
+      : !m.point && segKey(m.a, m.b) === key);
+    const next = [...data.progress.lineEdgeMarks];
+    if (idx < 0) next.push({ a, b, ...(point ? { point } : {}), color: data.progress.linePaletteColor });
+    else if (!point && next[idx].kind !== "circle") next[idx] = { ...next[idx], kind: "circle" };
+    else next.splice(idx, 1);
     pushPatch(patchAt(data.progress, ["lineEdgeMarks"], next));
   }
 

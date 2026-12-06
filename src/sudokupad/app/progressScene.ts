@@ -281,10 +281,13 @@ function progressMarks(progress: PuzzleProgress, rows: number, cols: number): { 
   for (const mark of progress.lineEdgeMarks ?? []) {
     const aInBounds = mark.a.r >= 0 && mark.a.c >= 0 && mark.a.r < rows && mark.a.c < cols;
     const bInBounds = mark.b.r >= 0 && mark.b.c >= 0 && mark.b.r < rows && mark.b.c < cols;
-    const center: [number, number] = aInBounds && bInBounds
+    const center: [number, number] = mark.point ? [mark.point.r, mark.point.c] : aInBounds && bInBounds
       ? [(mark.a.r + mark.b.r + 1) / 2, (mark.a.c + mark.b.c + 1) / 2]
       : [(mark.a.r + mark.b.r) / 2, (mark.a.c + mark.b.c) / 2];
-    lines.push(...xMark(center, 0.11, mark.color, 2.944));
+    if (mark.kind === "circle") {
+      graphics.push({ target: "cell-pen", center, width: .22, height: .22, rounded: true,
+        backgroundColor: "none", borderColor: mark.color, borderSize: 2.944, className: "sphenpad-user-mark" });
+    } else lines.push(...xMark(center, 0.11, mark.color, 2.944));
   }
   return { lines, graphics };
 }
