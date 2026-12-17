@@ -49,14 +49,14 @@ export function Keyboard(props: {
     const grid = (
       <Grid3x4 compact={compact}>
         {keys.map((k) => (
-          <EntryKey key={k} className="keyButtonValue" onClick={() => props.onDigit?.(k)} onLongPress={() => props.onDigitLongPress?.(k)}>{k}</EntryKey>
+          <EntryKey key={k} symbol={k} className="keyButtonValue" onClick={() => props.onDigit?.(k)} onLongPress={() => props.onDigitLongPress?.(k)}>{k}</EntryKey>
         ))}
         {progress.alphabetMode ? (
           <EntryKey className="keyButtonCycle keyButtonCycleIcon" onClick={() => props.onCycleAlphabetPage?.()} title="Cycle letter page">
             <IconCycle size={17} />
           </EntryKey>
         ) : (
-          <EntryKey className="keyButtonValue" onClick={() => props.onDigit?.("0")} onLongPress={() => props.onDigitLongPress?.("0")}>0</EntryKey>
+          <EntryKey symbol="0" className="keyButtonValue" onClick={() => props.onDigit?.("0")} onLongPress={() => props.onDigitLongPress?.("0")}>0</EntryKey>
         )}
         <EntryKey className="keyButtonCycle" onClick={() => props.onToggleAlphabet?.()}>{progress.alphabetMode ? "123" : "ABC"}</EntryKey>
         <EntryKey className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></EntryKey>
@@ -168,13 +168,13 @@ function Grid3x4(props: { children: React.ReactNode; compact?: boolean }) {
   );
 }
 
-type KeyProps = { children: React.ReactNode; onClick?: () => void; onLongPress?: () => void; style?: React.CSSProperties; title?: string; className?: string; active?: boolean };
+type KeyProps = { symbol?: string; children: React.ReactNode; onClick?: () => void; onLongPress?: () => void; style?: React.CSSProperties; title?: string; className?: string; active?: boolean };
 type ColorKeyProps = { color: string; onClick?: () => void; onLongPress?: () => void; label?: string; selected?: boolean };
 
 function SolverKey(props: KeyProps) {
   return <SolverTapButton
     className={"btn keyButton" + (props.active ? " primary" : "") + (props.className ? ` ${props.className}` : "")}
-    style={{ height: "100%", ...props.style }} title={props.title} onTap={props.onClick} onHold={props.onLongPress}>
+    style={{ height: "100%", ...props.style }} title={props.title} data-solver-symbol={props.symbol} onTap={props.onClick} onHold={props.onLongPress}>
     {props.children}
   </SolverTapButton>;
 }

@@ -392,6 +392,19 @@ for (const kind of ["center", "corner"] as const) {
   expect([...selectedFilled.cells[0][1].notes[kind]].join("") === "4" && [...selectedFilled.cells[1][1].notes[kind]].join("") === "24", "selected notes are replaced using digits from the entire grid");
   expect(selectedFilled.cells[2][2] === selected.cells[2][2] && selectedFilled.selection === selected.selection, "unselected notes and selection are preserved");
   expect(pencilmarkAutofillPatches(def, {...progress, selection:[{r:0,c:0},{r:0,c:2}]}, symbols, kind).length === 0, "selection with no eligible cells must not fall back to whole-grid fill");
+  // A tool-to-key drag adds only that symbol, without replacing other notes.
+  const dragProgress = {...progress, selection:[{r:0,c:1},{r:1,c:1},{r:0,c:0},{r:0,c:2}]};
+  const dragPatches = pencilmarkAutofillPatches(def, dragProgress, symbols, kind, "2");
+  expect(dragPatches.length === 1 && dragPatches[0].path[1] === 1 && dragPatches[0].path[2] === 1, "single-symbol fill only in selected eligible cells");
+  const dragFilled = dragPatches.reduce((state, patch) => applyPatchShared(state, patch), dragProgress);
+  expect(dragFilled.cells[1][1].notes[kind].has("2") && dragFilled.cells[1][1].notes[kind].has("4"), "drag fill preserves existing marks");
+  expect(dragFilled.cells[1][1].notes[other] === dragProgress.cells[1][1].notes[other] && dragFilled.cells[0][1] === dragProgress.cells[0][1], "drag preserves other note type and ineligible cells");
+  expect(pencilmarkAutofillPatches(def, dragFilled, symbols, kind, "2").length === 0, "repeated drag is a no-op, not a toggle");
+  const dragUndone = [...dragPatches].reverse().reduce((state, patch) => applyPatchShared(state, invertPatch(patch)), dragFilled);
+  expect(!dragUndone.cells[1][1].notes[kind].has("2") && dragUndone.cells[1][1].notes[kind].has("4"), "drag undo restores previous marks");
+  const allDrag = pencilmarkAutofillPatches(def, progress, symbols, kind, "2");
+  expect(allDrag.length > dragPatches.length && allDrag.every((patch) => (patch.next as Set<string>).has("2")), "no selection fills the whole eligible board");
+  expect(pencilmarkAutofillPatches(def, progress, symbols, kind, "9").length === 0, "symbol outside known puzzle alphabet does not fill");
   const blocked = makeInitialProgress(def);
   blocked.selection = [{r:0,c:0}];
   blocked.cells[0][0].notes[kind].add("4");
@@ -400,8 +413,8 @@ for (const kind of ["center", "corner"] as const) {
   expect(cleared.length === 1 && (cleared[0].next as Set<string>).size === 0, "replace stale notes even when no candidates remain");
   const pageSource = await readFile(new URL("../src/ui/PuzzlePage.tsx", import.meta.url), "utf8");
   const icon = kind === "center" ? "IconToolCenter" : "IconToolCorner";
-  expect(pageSource.includes(`onHold={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? () => autofillNotes("${kind}") : undefined} holdMs={500}><${icon} /></SolverTapButton>`) && !pageSource.includes('IconAutofillCenter'), "hold existing pencilmark tool to autofill; no extra button or selective erase interference");
-  expect(pageSource.includes('applyPatches(pencilmarkAutofillPatches(current.def, current.progress, symbols, kind));'), "all autofill patches go through one history-recording action");
+  expect(pageSource.includes(`onHold={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? () => autofillNotes("${kind}") : undefined}`) && pageSource.includes(`holdMs={500}><${icon} /></SolverTapButton>`) && !pageSource.includes('IconAutofillCenter'), "hold existing pencilmark tool to autofill; no extra button or selective erase interference");
+  expect(pageSource.includes('applyPatches(pencilmarkAutofillPatches(current.def, current.progress, symbols, kind));') && pageSource.includes('applyPatches(pencilmarkAutofillPatches(current.def, progress, symbols, kind, symbol));') && pageSource.includes(`(symbol) => autofillOneNote("${kind}", symbol)`), "all autofill patches go through one history-recording action");
   const authored = createAuthoredPuzzleDefinition({ id: "authored-marks", rows: 4, cols: 4, meta: {}, subgrid: {r: 2, c: 2} });
   const authoredProgress = makeInitialProgress(authored);
   authoredProgress.selection = [{r:0,c:0}];
@@ -443,5 +456,8 @@ for (const kind of ["center", "corner"] as const) {
   const fogPatches = pencilmarkAutofillPatches(fog, fogProgress, symbols, kind);
   expect(fogPatches.length === 1 && fogPatches[0].path[1] === 0 && fogPatches[0].path[2] === 1, "autofill must not edit fog-covered cells");
   expect((fogPatches[0].next as Set<string>).has("2") && !(fogPatches[0].next as Set<string>).has("1"), "hidden givens must not exclude marks; visible givens must");
+  const fogDrag = pencilmarkAutofillPatches(fog, fogProgress, symbols, kind, "2");
+  expect(fogDrag.length === 1 && fogDrag[0].path[1] === 0 && fogDrag[0].path[2] === 1, "single-symbol fill uses the same fog eligibility");
+  expect(pencilmarkAutofillPatches(fog, fogProgress, symbols, kind, "1").length === 0, "single-symbol fill respects visible givens");
 }
 console.log("Preview isolation, wrong digit checker and center/corner pencilmark autofill regressions passed");

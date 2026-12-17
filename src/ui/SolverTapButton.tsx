@@ -4,9 +4,9 @@ import { createSolverTapHandlers, type SolverTapOptions } from "./solverTap";
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & SolverTapOptions;
 
 /** Solver controls act on pointer release instead of waiting for native click. */
-export function SolverTapButton({ onTap, onHold, holdMs, disabled, style, ...button }: Props) {
-  const options = useRef<SolverTapOptions>({ onTap, onHold, holdMs, disabled });
-  useLayoutEffect(() => { options.current = { onTap, onHold, holdMs, disabled }; }, [onTap, onHold, holdMs, disabled]);
+export function SolverTapButton({ onTap, onHold, holdMs, onDragStart, onDragEnd, onDropSymbol, disabled, style, ...button }: Props) {
+  const options = useRef<SolverTapOptions>({ onTap, onHold, holdMs, onDragStart, onDragEnd, onDropSymbol, disabled });
+  useLayoutEffect(() => { options.current = { onTap, onHold, holdMs, onDragStart, onDragEnd, onDropSymbol, disabled }; }, [onTap, onHold, holdMs, onDragStart, onDragEnd, onDropSymbol, disabled]);
   const handlersRef = useRef<ReturnType<typeof createSolverTapHandlers> | null>(null);
   useLayoutEffect(() => {
     const handlers = createSolverTapHandlers(() => options.current);

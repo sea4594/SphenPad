@@ -1,4 +1,4 @@
-Phase 11 dependency-backed release gate — 2026-12-17T20:22:03Z
+Phase 11 dependency-backed release gate — 2026-12-17T21:30:28Z
 Node: v20.20.2
 npm: 10.8.2
 
@@ -72,16 +72,16 @@ dist/index.html                                2.05 kB │ gzip:   0.89 kB
 dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
 dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
 dist/assets/index-Bks0kLu0.css               100.73 kB │ gzip:  17.18 kB
-dist/assets/persistence-BWVec70q.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-DflEbj1t.js      6.16 kB │ gzip:   2.20 kB
-dist/assets/PuzzleEditorPage-C2TdkSdr.js     173.54 kB │ gzip:  49.86 kB
-dist/assets/index-DRbTkDNH.js              1,245.43 kB │ gzip: 381.44 kB
+dist/assets/persistence-BC_JA3a0.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-C5GEJEFj.js      6.16 kB │ gzip:   2.20 kB
+dist/assets/PuzzleEditorPage-CTuc0cqs.js     173.54 kB │ gzip:  49.86 kB
+dist/assets/index-Da2iROYW.js              1,247.72 kB │ gzip: 382.05 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 5.03s
+✓ built in 5.04s
 [5/11] Complete Phase 11 creator regression matrix
 
 > sphenpad@0.0.0 test-creator-phase11
@@ -239,6 +239,6 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > node scripts/write-phase11-release-hashes.mjs
 
 Phase 11 release hash manifest: PASS (10812 production inputs, 28 creator tests, 10655 built files)
-releaseContentSha256=a5737e000b05e844c4841dfb54de84c6cb793498e411f37e51edd4be1bc3c452
+releaseContentSha256=f5b93cb3c6b12742a38313f45abf3cbe19542c69e041e63afa262e4a8fd0b864
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

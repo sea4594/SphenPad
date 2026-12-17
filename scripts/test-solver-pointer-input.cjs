@@ -63,12 +63,73 @@ const current = createSolverTapHandlers(() => opts);
 current.onPointerDown(event()); opts = {...opts, onTap: () => actions.push('new')}; current.onPointerUp(event());
 assert.equal(actions.at(-1),'new');
 current.onPointerDown(event()); opts = {...opts, disabled:true}; advance(600); current.onPointerUp(event()); assert.equal(actions.at(-1),'new');
+// Drag from a note tool to the actual symbol key under the pointer, not
+// the capture target. A drag cancels the hold immediately and never taps.
+const drops = [];
+const key = { dataset: { solverSymbol: '4' }, disabled: false };
+const panel = { contains: (candidate) => candidate === key };
+let hit = key;
+const dragTarget = { ...target, closest: () => panel, ownerDocument: { elementFromPoint: () => hit && ({ closest: () => hit }) } };
+const dragEvent = (id = 1, extras = {}) => event(id, { currentTarget: dragTarget, ...extras });
+const dragTool = createSolverTapHandlers(() => ({ onTap: () => drops.push('tap'), onHold: () => drops.push('hold'), holdMs:500,
+  onDragStart: () => drops.push('start'), onDropSymbol: (symbol) => drops.push(symbol) }));
+dragTool.onPointerDown(dragEvent()); advance(200); dragTool.onPointerMove(dragEvent(1,{clientX:60})); advance(1000);
+dragTool.onPointerUp(dragEvent(1,{clientX:80})); dragTool.onClick(click);
+assert.deepEqual(drops,['start','4']); assert.equal(timers.size,0);
+// Completed hold cannot also drop a symbol.
+dragTool.onPointerDown(dragEvent()); advance(500); dragTool.onPointerMove(dragEvent(1,{clientX:60})); dragTool.onPointerUp(dragEvent(1,{clientX:80}));
+assert.deepEqual(drops,['start','4','hold']);
+// Cancellation, invalid target, return to source, and ordinary tap.
+for (const destination of [null, {dataset:{solverSymbol:'7'},disabled:false}]) {
+  hit=destination; dragTool.onPointerDown(dragEvent()); dragTool.onPointerMove(dragEvent(1,{clientX:60})); dragTool.onPointerUp(dragEvent(1,{clientX:80}));
+}
+hit=key; key.disabled=true; dragTool.onPointerDown(dragEvent()); dragTool.onPointerMove(dragEvent(1,{clientX:60})); dragTool.onPointerUp(dragEvent(1,{clientX:80})); key.disabled=false;
+dragTool.onPointerDown(dragEvent()); dragTool.onPointerMove(dragEvent(1,{clientX:60})); dragTool.onPointerCancel(dragEvent()); dragTool.onPointerUp(dragEvent(1,{clientX:80}));
+hit=null; dragTool.onPointerDown(dragEvent()); dragTool.onPointerMove(dragEvent(1,{clientX:60})); dragTool.onPointerUp(dragEvent());
+dragTool.onPointerDown(dragEvent()); dragTool.onPointerUp(dragEvent());
+assert.deepEqual(drops,['start','4','hold','start','start','start','start','start','tap']);
+assert.equal(timers.size,0);
+// A temporary number palette does not change the selected tool, and survives
+// overlapping drags until the final pointer ends. Every cancellation closes it.
+let activeTool = 'highlight', paletteCount = 0;
+const additions = [];
+const preserveTool = createSolverTapHandlers(() => ({ onTap: () => { activeTool = 'center'; },
+  onHold: () => additions.push('hold'), holdMs: 500,
+  onDragStart: () => { paletteCount++; }, onDragEnd: () => { paletteCount--; },
+  onDropSymbol: (symbol) => additions.push(symbol) }));
+// Hit-testing happens while the temporary keypad is still visible.
+const tempTarget = {...dragTarget, ownerDocument: { elementFromPoint: () => paletteCount > 0 ? {closest: () => key} : null }};
+const tempEvent = (id = 1, x = 25) => event(id, {currentTarget: tempTarget, clientX: x});
+for (const selectedTool of ['value', 'center', 'corner', 'highlight', 'line']) {
+  activeTool = selectedTool;
+  preserveTool.onPointerDown(tempEvent()); preserveTool.onPointerMove(tempEvent(1,60));
+  assert.equal(paletteCount,1); assert.equal(activeTool,selectedTool);
+  preserveTool.onPointerUp(tempEvent(1,80));
+  assert.equal(paletteCount,0); assert.equal(activeTool,selectedTool);
+  assert.equal(additions.at(-1),'4');
+}
+preserveTool.onPointerDown(tempEvent(1)); preserveTool.onPointerMove(tempEvent(1,60));
+preserveTool.onPointerDown(tempEvent(2)); preserveTool.onPointerMove(tempEvent(2,60));
+assert.equal(paletteCount,2);
+preserveTool.onLostPointerCapture(tempEvent(1)); assert.equal(paletteCount,1);
+preserveTool.cancelAll(); assert.equal(paletteCount,0);
+preserveTool.onPointerDown(tempEvent()); preserveTool.onPointerMove(tempEvent(1,60));
+preserveTool.onPointerCancel(tempEvent()); assert.equal(paletteCount,0);
+preserveTool.onPointerDown(tempEvent()); advance(500); preserveTool.onPointerMove(tempEvent(1,60));
+preserveTool.onPointerUp(tempEvent(1,80)); assert.equal(paletteCount,0); assert.equal(additions.at(-1),'hold');
+assert.equal(activeTool,'line'); assert.equal(timers.size,0);
 const page = read('src/ui/PuzzlePage.tsx'), keyboard = read('src/ui/Keyboard.tsx'), board = read('src/ui/BoardInteractionLayer.tsx');
 assert.equal((page.match(/<SolverTapButton title=.*panelTool[1-5]/g) || []).length, 5, 'all five solver tools use direct pointer input');
 assert.equal((page.match(/\bsolverPointerInput\b/g) || []).length, 3, 'number, highlight and line keyboards opt in');
 assert.match(keyboard,/props\.solverPointerInput \? SolverKey : Key/);
 assert.match(keyboard,/props\.solverPointerInput \? SolverColorKey : ColorKey/);
 assert.match(page,/onHold=\{selectAllCells\}/);
+assert.equal((page.match(/onDragStart=\{\(\) => setPencilmarkDrags/g) || []).length, 2);
+assert.doesNotMatch(page,/onDragStart=\{[^}]*setActiveTool/);
+assert.match(page,/pencilmarkDrags > 0 \|\| data\.progress\.activeTool === "value"/);
+assert.match(page,/pencilmarkDrags === 0 && data\.progress\.activeTool === "highlight"/);
+assert.match(page,/pencilmarkDrags === 0 && data\.progress\.activeTool === "line"/);
+assert.match(page,/selection: current\.progress\.storedSelectionWhenLineTool \?\? current\.progress\.selection/);
 assert.match(page,/sphenpad:solver-control-input/);
 assert.match(board,/const onSolverControlInput = \(\) => \{\s*tapRef\.current = null;/);
 assert.match(board,/if \(drag\?\.selectionSet && !drag\.longPressTriggered\)/);

@@ -5,6 +5,9 @@ export type SolverTapOptions = {
   onTap?: () => void;
   onHold?: () => void;
   holdMs?: number;
+  onDragStart?: () => void;
+  onDragEnd?: () => void;
+  onDropSymbol?: (symbol: string) => void;
   disabled?: boolean;
 };
 
@@ -12,7 +15,7 @@ type PointerInput = Pick<PointerEvent, "pointerId" | "button" | "clientX" | "cli
   currentTarget: HTMLButtonElement;
 };
 type ClickInput = Pick<MouseEvent, "detail"> & { nativeEvent?: MouseEvent | PointerEvent; pointerType?: string };
-type Gesture = { target: HTMLButtonElement; timer: ReturnType<typeof setTimeout> | null; held: boolean };
+type Gesture = { target: HTMLButtonElement; timer: ReturnType<typeof setTimeout> | null; held: boolean; dragging: boolean; endDrag?: () => void };
 
 export function createSolverTapHandlers(options: () => SolverTapOptions) {
   const gestures = new Map<number, Gesture>();
@@ -21,6 +24,7 @@ export function createSolverTapHandlers(options: () => SolverTapOptions) {
     if (!gesture) return;
     if (gesture.timer !== null) clearTimeout(gesture.timer);
     gestures.delete(pointerId);
+    gesture.endDrag?.();
     return gesture;
   }
   function inside(event: PointerInput, target: HTMLButtonElement) {
@@ -36,7 +40,7 @@ export function createSolverTapHandlers(options: () => SolverTapOptions) {
       event.preventDefault();
       clear(event.pointerId);
       const target = event.currentTarget;
-      const gesture: Gesture = { target, timer: null, held: false };
+      const gesture: Gesture = { target, timer: null, held: false, dragging: false };
       gestures.set(event.pointerId, gesture);
       try { target.setPointerCapture(event.pointerId); } catch { /* no active pointer in synthetic tests */ }
       if (options().onHold) {
@@ -53,14 +57,36 @@ export function createSolverTapHandlers(options: () => SolverTapOptions) {
     },
     onPointerMove(event: PointerInput) {
       const gesture = gestures.get(event.pointerId);
-      if (gesture && !inside(event, gesture.target)) clear(event.pointerId);
+      if (!gesture || gesture.dragging || inside(event, gesture.target)) return;
+      const latest = options();
+      if (gesture.held || latest.disabled || !latest.onDropSymbol) { clear(event.pointerId); return; }
+      // Keep pointer capture on the originating tool. Only the release point
+      // determines the destination, even if the keypad changes during a drag.
+      if (gesture.timer !== null) clearTimeout(gesture.timer);
+      gesture.timer = null;
+      gesture.dragging = true;
+      gesture.endDrag = latest.onDragEnd;
+      latest.onDragStart?.();
     },
     onPointerUp(event: PointerInput) {
-      const gesture = clear(event.pointerId);
+      const gesture = gestures.get(event.pointerId);
       if (!gesture) return;
-      // Clear the timer before running an action that may replace the keypad.
-      if (gesture.held || !inside(event, gesture.target) || options().disabled) return;
-      options().onTap?.();
+      // Find the destination before ending the temporary keypad display.
+      const latest = options();
+      if (gesture.held || latest.disabled || !gesture.target.isConnected) { clear(event.pointerId); return; }
+      if (gesture.dragging || !inside(event, gesture.target)) {
+        if (!latest.onDropSymbol) { clear(event.pointerId); return; }
+        const panel = gesture.target.closest(".mobileControlPanel");
+        const hit = gesture.target.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+        const key = hit?.closest<HTMLButtonElement>("button[data-solver-symbol]");
+        const symbol = key?.dataset.solverSymbol;
+        const valid = panel && key && panel.contains(key) && !key.disabled && symbol;
+        clear(event.pointerId);
+        if (valid) latest.onDropSymbol(symbol);
+        return;
+      }
+      clear(event.pointerId);
+      latest.onTap?.();
     },
     onPointerCancel(event: Pick<PointerEvent, "pointerId">) { clear(event.pointerId); },
     onLostPointerCapture(event: Pick<PointerEvent, "pointerId">) { clear(event.pointerId); },
