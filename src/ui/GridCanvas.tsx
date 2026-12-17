@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { CellRC, PuzzleDefinition, PuzzleProgress } from "../core/model";
 import { useTheme } from "../app/theme";
+import { resolvePuzzleCheckerLogic } from "../sudokupad/app/conflicts";
 import { sceneWithPuzzleProgress } from "../sudokupad/app/progressScene";
 import { sphenPadSudokuPadAssetResolver } from "../sudokupad/app/network";
 import { SudokuPadBoard } from "./SudokuPadBoard";
@@ -109,6 +110,9 @@ export function GridCanvas(props: GridCanvasProps) {
   const [previewFitSize, setPreviewFitSize] = useState<{ width: number; height: number } | null>(null);
 
   const explicitRender = def.sourceContext?.urlSettings.render ?? {};
+  const noRowCol = def.scene?.metadata.norowcol ?? def.scene?.unknown?.norowcol;
+  const solutionOverride = def.meta.solutionOverride;
+  const checkerLogic = useMemo(() => resolvePuzzleCheckerLogic(def.logic, solutionOverride, noRowCol), [def.logic, solutionOverride, noRowCol]);
   const scene = useMemo(() => {
     if (!def.scene) return null;
     const authoredScene = hideAuthoredEntries
@@ -124,7 +128,7 @@ export function GridCanvas(props: GridCanvasProps) {
       }
       : def.scene;
     const checkerEnabled = conflictCheckerEnabled ?? theme.conflictChecker;
-    const withProgress = sceneWithPuzzleProgress(authoredScene, sceneProgress, def.logic, checkerEnabled);
+    const withProgress = sceneWithPuzzleProgress(authoredScene, sceneProgress, checkerLogic, checkerEnabled);
     const extraConflicts = checkerEnabled ? new Set(additionalConflictCells.map((cell) => `${cell.r}:${cell.c}`)) : new Set<string>();
     const cells = extraConflicts.size
       ? withProgress.cells.map((row, r) => row.map((cell, c) => extraConflicts.has(`${r}:${c}`) ? { ...cell, hasError: true } : cell))
@@ -142,7 +146,7 @@ export function GridCanvas(props: GridCanvasProps) {
         labelRowsCols: explicitRender.labelRowsCols ?? theme.labelRowsCols,
       },
     };
-  }, [def.scene, def.logic, sceneProgress, hideAuthoredEntries, conflictCheckerEnabled, additionalConflictCells, explicitRender.outlineDigits, explicitRender.compactMarks, explicitRender.labelRowsCols, theme.outlineDigits, theme.compactMarks, theme.labelRowsCols, theme.conflictChecker]);
+  }, [def.scene, checkerLogic, sceneProgress, hideAuthoredEntries, conflictCheckerEnabled, additionalConflictCells, explicitRender.outlineDigits, explicitRender.compactMarks, explicitRender.labelRowsCols, theme.outlineDigits, theme.compactMarks, theme.labelRowsCols, theme.conflictChecker]);
 
   useEffect(() => {
     if (!svg || previewMode) return;

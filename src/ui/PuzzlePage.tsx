@@ -12,6 +12,7 @@ import { applyPatchShared, invertPatch, patchAt } from "../core/undo";
 import { PauseOverlay } from "./PauseOverlay";
 import { CompletionOverlay } from "./CompletionOverlay";
 import { CheckAnswersOverlay } from "./CheckAnswersOverlay";
+import { checkEnteredAnswers, type AnswerCheckResult } from "../sudokupad/app/answerCheck";
 import { Keyboard } from "./Keyboard";
 import { SolverTapButton } from "./SolverTapButton";
 import { LINE_GRID_SIZES, normalizeLineGridSize, isFractionalLineSegment, linePointCells } from "./solverLineGrid";
@@ -541,7 +542,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   const [completionOpen, setCompletionOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [metadataOpen, setMetadataOpen] = useState(false);
-  const [checkResult, setCheckResult] = useState<boolean | null>(null);
+  const [checkResult, setCheckResult] = useState<AnswerCheckResult | null>(null);
   const [restartPromptOpen, setRestartPromptOpen] = useState(false);
   const [reloadingPuzzle, setReloadingPuzzle] = useState(false);
   const [folders, setFolders] = useState<PuzzleFolder[]>([]);
@@ -1735,27 +1736,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   function onCheckAnswers() {
     const data = latestDataRef.current;
     if (!data) return;
-    const { cells } = data.progress;
-    const solution = puzzleSolution(data.def);
-    const rows = cells.length;
-    const cols = cells[0]?.length ?? 0;
-    let allCorrect = true;
-    if (solution && solution.length >= rows * cols) {
-      outer: for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const cell = cells[r][c];
-          if (cell.given) continue;
-          const actual = normalizeComparisonSymbol(cell.value);
-          if (!actual) continue;
-          const expected = normalizeComparisonSymbol(solution[r * cols + c]);
-          if (expected && expected !== "." && actual !== expected) {
-            allCorrect = false;
-            break outer;
-          }
-        }
-      }
-    }
-    setCheckResult(allCorrect);
+    setCheckResult(checkEnteredAnswers(data.progress, puzzleSolution(data.def)));
   }
 
   function onReloadPuzzleClick() {
@@ -3003,7 +2984,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
       {metadataOpen ? <PuzzleMetadataOverlay data={data} onClose={() => setMetadataOpen(false)} onSave={(next) => void persist(next)} /> : null}
 
       {checkResult !== null && (
-        <CheckAnswersOverlay correct={checkResult} onClose={() => setCheckResult(null)} />
+        <CheckAnswersOverlay result={checkResult} onClose={() => setCheckResult(null)} />
       )}
 
       {restartPromptOpen ? (

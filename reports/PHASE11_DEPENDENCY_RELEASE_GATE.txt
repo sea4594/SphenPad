@@ -1,10 +1,10 @@
-Phase 11 dependency-backed release gate — 2026-12-17T14:29:29Z
+Phase 11 dependency-backed release gate — 2026-12-17T17:50:32Z
 Node: v20.20.2
 npm: 10.8.2
 
 [1/11] Clean dependency install
 
-added 274 packages, and audited 275 packages in 6s
+added 274 packages, and audited 275 packages in 42s
 
 51 packages are looking for funding
   run `npm fund` for details
@@ -65,23 +65,23 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
 
 vite v7.3.1 building client environment for production...
 transforming...
-✓ 194 modules transformed.
+✓ 195 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                                2.05 kB │ gzip:   0.89 kB
+dist/index.html                                2.05 kB │ gzip:   0.88 kB
 dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
 dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
 dist/assets/index-Bks0kLu0.css               100.73 kB │ gzip:  17.18 kB
-dist/assets/persistence-yHVDUyS5.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-zv_C8Rmu.js      6.16 kB │ gzip:   2.21 kB
-dist/assets/PuzzleEditorPage-BEarsHiI.js     199.58 kB │ gzip:  57.33 kB
-dist/assets/index-BRsYqZCl.js              1,209.37 kB │ gzip: 369.99 kB
+dist/assets/persistence-CzBeyY2F.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-Dgqw2bK-.js      6.16 kB │ gzip:   2.20 kB
+dist/assets/PuzzleEditorPage-C3sVHPSr.js     199.58 kB │ gzip:  57.33 kB
+dist/assets/index-Bfzp9gXl.js              1,209.75 kB │ gzip: 370.15 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 9.65s
+✓ built in 5.37s
 [5/11] Complete Phase 11 creator regression matrix
 
 > sphenpad@0.0.0 test-creator-phase11
@@ -194,6 +194,7 @@ Edge O and boundary X committed renderer geometry passed
 > tsx scripts/test-phase11-reported-puzzles.ts
 
 Reported arrow/fog/preview puzzle import-to-play regressions passed
+Reported answer/conflict checker regressions passed
 [6/11] Account sync regression checks
 
 > sphenpad@0.0.0 test-account-sync
@@ -236,7 +237,7 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > sphenpad@0.0.0 write-phase11-release-hashes
 > node scripts/write-phase11-release-hashes.mjs
 
-Phase 11 release hash manifest: PASS (10810 production inputs, 28 creator tests, 10655 built files)
-releaseContentSha256=6af8f23639752904265c5fc0962bc91eab1c1fc1c5a964658f1c0e44cf70b218
+Phase 11 release hash manifest: PASS (10811 production inputs, 28 creator tests, 10655 built files)
+releaseContentSha256=ebfc4a43ccc9d029792ddee48ef92abdaee1bd914c19f4ab2ca7019263897f7f
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

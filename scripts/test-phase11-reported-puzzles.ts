@@ -6,7 +6,8 @@ import { sceneWithPuzzleProgress } from "../src/sudokupad/app/progressScene";
 import { makeInitialProgress } from "../src/core/scl";
 import { getSudokuPadLitCells } from "../src/sudokupad/fog/fogState";
 import { createAuthoredPuzzleDefinition } from "../src/sudokupad/creator/nativeAuthoring";
-import { computePuzzleConflictCells, computePuzzleConflictMarks } from "../src/sudokupad/app/conflicts";
+import { computePuzzleConflictCells, computePuzzleConflictMarks, resolvePuzzleCheckerLogic } from "../src/sudokupad/app/conflicts";
+import { checkEnteredAnswers } from "../src/sudokupad/app/answerCheck";
 
 function expect(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -194,3 +195,125 @@ expect(togetherApart.scene.rows === 11 && togetherApart.scene.cols === 11 && tog
 }
 
 console.log("Reported arrow/fog/preview puzzle import-to-play regressions passed");
+
+// Conflict checking must be conservative about answer-derived information.
+// A duplicate in one group disables its whole category, not just that group.
+{
+  const progress = makeInitialProgress(lineDef);
+  const latin = "1234341221434321";
+  // Construct a grid with a single repeated row and no column repeats by
+  // swapping two values in one column of a valid Latin solution.
+  const rowRepeat = latin.split("");
+  [rowRepeat[0], rowRepeat[4]] = [rowRepeat[4], rowRepeat[0]];
+  const logic = { solution: rowRepeat.join("") };
+  const set = (r: number, c: number, value?: string) => { progress.cells[r][c].value = value; };
+  const errors = (rules = logic) => computePuzzleConflictCells(progress, rules, 4, 4);
+  set(2, 0, "1"); set(2, 1, "1");
+  expect(errors().size === 0, "row category must be disabled even in a row without repeats in the solution");
+  progress.cells[2][1].notes.center.add("1"); set(2, 1, undefined);
+  expect(computePuzzleConflictMarks(progress, logic, 4, 4).size === 0, "disabled row category must also apply to pencilmarks");
+  set(3, 0, "1");
+  expect(errors().has("2:0") && errors().has("3:0"), "column checking must remain enabled when only rows repeat");
+  progress.cells[0][0].notes.corner.add("1");
+  expect(computePuzzleConflictMarks(progress, logic, 4, 4).get("0:0")?.has("1"), "column pencilmark conflict must remain enabled");
+  const columnRepeat = latin.split("");
+  [columnRepeat[0], columnRepeat[1]] = [columnRepeat[1], columnRepeat[0]];
+  set(3, 0, undefined); set(2, 1, "1");
+  expect(errors({ solution: columnRepeat.join("") }).has("2:0"), "row checks must remain enabled when only columns repeat");
+  set(2, 1, undefined); set(3, 0, "1");
+  expect(errors({ solution: columnRepeat.join("") }).size === 0, "all columns must be disabled when one column repeats");
+  // Region groups are independent of both rows and columns. Choose a valid
+  // Latin solution with repeated values in an explicitly defined region.
+  const regionLogic = { solution: latin, regions: [[{r:0,c:0},{r:1,c:2}], [{r:2,c:0},{r:3,c:1}]] };
+  set(2, 0, "1"); set(3, 0, undefined); set(3, 1, "1");
+  expect(computePuzzleConflictCells(progress, regionLogic, 4, 4).size === 0, "region category must be disabled even for a distinct-value solution region");
+  expect(computePuzzleConflictCells(progress, {regions: regionLogic.regions}, 4, 4).size === 2, "defined regions without a solution must still be checked");
+  progress.cells[3][1].notes.center.add("1"); set(3, 1, undefined);
+  expect(!computePuzzleConflictMarks(progress, regionLogic, 4, 4).get("3:1")?.has("1"), "disabled regions must not leak through pencilmarks");
+  expect(computePuzzleConflictMarks(progress, {regions: regionLogic.regions}, 4, 4).get("3:1")?.has("1"), "active regions must detect pencilmark conflicts");
+  const outline = Array.from({length:16}, (_, i) => ({r:Math.floor(i / 4), c:i % 4}));
+  const validRegion = [{r:2,c:0},{r:3,c:1}];
+  set(3, 1, "1");
+  expect(computePuzzleConflictCells(progress, {solution:latin, regions:[outline, validRegion]}, 4, 4).size === 2, "whole-board outline must be removed before testing region category eligibility");
+  expect(computePuzzleConflictCells(progress, {regions:[outline]}, 4, 4).size === 0, "whole-board outline must not act as a region even without a supplied solution");
+  set(3, 1, undefined);
+  const explicitNoRows = resolvePuzzleCheckerLogic(undefined, undefined, "true");
+  set(2, 1, "1");
+  expect(computePuzzleConflictCells(progress, explicitNoRows, 4, 4).size === 0, "authored norowcol must be respected");
+  expect(computePuzzleConflictCells(progress, {conflictChecker:false}, 4, 4).size === 0, "disabled checker must remain disabled");
+  expect(computePuzzleConflictCells(progress, undefined, 4, 4, false).size === 0, "user checker toggle must remain authoritative");
+  expect(resolvePuzzleCheckerLogic(logic, latin, undefined)?.solution === latin, "effective solution override must be used");
+  const antiKing = { sudokuRules: false, antiKing: true };
+  set(2, 1, undefined); set(3, 1, "1");
+  expect(computePuzzleConflictCells(progress, antiKing, 4, 4).has("2:0"), "explicit anti-king rules must still be checked");
+  const antiKnight = { sudokuRules: false, antiKnight: true };
+  set(3, 1, undefined); set(3, 2, "1");
+  expect(computePuzzleConflictCells(progress, antiKnight, 4, 4).has("2:0"), "explicit anti-knight rules must still be checked");
+  // Custom row/column areas remain authoritative (no inferred full rows).
+  set(3, 2, undefined); set(2, 1, "1");
+  expect(computePuzzleConflictCells(progress, {rowColAreas: [[{r:2,c:0},{r:2,c:2}]]}, 4, 4).size === 0, "explicit custom row/column areas must not expand to full rows");
+}
+
+// Unusable answer keys must not accidentally report success. Dot padding
+// stays compatible with imported puzzles whose answer keys omit note cells.
+{
+  const progress = makeInitialProgress(lineDef);
+  progress.cells[0][0].value = "a";
+  expect(checkEnteredAnswers(progress, "") === "no-solution", "empty solution");
+  expect(checkEnteredAnswers(progress, "................") === "no-solution", "placeholder-only solution");
+  expect(checkEnteredAnswers(progress, "123") === "no-solution", "truncated solution");
+  expect(checkEnteredAnswers(progress, "A...............") === "correct", "case-insensitive padded solution");
+  progress.cells[0][0].value = "B";
+  expect(checkEnteredAnswers(progress, "A...............") === "incorrect", "incorrect entry in padded solution");
+}
+
+// Verify the exact reported archive payloads without changing any archive files.
+for (const [id, file, regionCount] of [
+  ["NmLdm7gjPB", "webapp_NmLdm7gjPB.json", 9],
+  ["LjtD6LjLRF", "sudoku_LjtD6LjLRF.json", 0],
+  ["hHRtRmf448", "sudoku_hHRtRmf448.json", 0],
+  ["4awj1whza3", "4awj1whza3.json", 1],
+] as const) {
+  const imported = await loadResolvedSudokuPadPayload(await archivedPayload(file), {context: {sourceId:id, urlSettings:emptySudokuPadUrlSettings()}});
+  const def = definitionFromSudokuPadImport(imported).def;
+  const progress = makeInitialProgress(def);
+  const logic = def.logic;
+  const {rows, cols} = def;
+  expect((logic?.regions ?? []).filter((region) => region.length).length === regionCount, `${id}: region fixture changed`);
+  const check = () => computePuzzleConflictCells(progress, logic, rows, cols);
+  if (id === "4awj1whza3") {
+    const solution = logic?.solution;
+    expect(solution?.length === rows * cols, `${id}: solution missing`);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) progress.cells[r][c].value = solution![r * cols + c];
+    expect(check().size === 0, `${id}: exact solution must have no false conflicts`);
+    expect(checkEnteredAnswers(progress, solution) === "correct", `${id}: correct answer key check`);
+    const editable = progress.cells.flatMap((row, r) => row.flatMap((cell, c) => cell.given ? [] : [{cell,r,c}]));
+    expect(editable.length > 0, `${id}: missing editable cells`);
+    const {cell,r,c} = editable[0];
+    cell.value = solution![r * cols + ((c + 1) % cols)];
+    expect(check().has(`${r}:${c}`), `${id}: genuine row conflict must remain detectable`);
+    expect(checkEnteredAnswers(progress, solution) === "incorrect", `${id}: incorrect answer key check`);
+  } else {
+    expect(!logic?.solution, `${id}: unexpected solution`);
+    expect(checkEnteredAnswers(progress, logic?.solution) === "no-solution", `${id}: no solution must not report success`);
+    for (const row of progress.cells) for (const cell of row) { cell.value = undefined; cell.given = undefined; }
+    progress.cells[0][0].value = "1"; progress.cells[0][1].value = "1";
+    expect(check().has("0:0") && check().has("0:1"), `${id}: ordinary row conflicts must still be detected`);
+    expect(checkEnteredAnswers(progress, logic?.solution) === "no-solution", `${id}: answer check must remain independent of conflicts`);
+    progress.cells[0][1].value = undefined; progress.cells[1][0].value = "1";
+    expect(check().has("0:0") && check().has("1:0"), `${id}: ordinary column conflicts must still be detected`);
+    progress.cells[1][0].value = undefined;
+    if (regionCount) {
+      progress.cells[0][0].value = undefined;
+      const region = logic!.regions!.find((group) => group.some((a) => group.some((b) => a.r !== b.r && a.c !== b.c)))!;
+      const a = region.find((a) => region.some((b) => a.r !== b.r && a.c !== b.c))!;
+      const b = region.find((b) => a.r !== b.r && a.c !== b.c)!;
+      progress.cells[a.r][a.c].value = "1"; progress.cells[b.r][b.c].value = "1";
+      expect(check().has(`${a.r}:${a.c}`) && check().has(`${b.r}:${b.c}`), `${id}: provided irregular regions must still be checked`);
+    } else {
+      progress.cells[1][1].value = "1";
+      expect(check().size === 0, `${id}: do not invent regions for regionless puzzles`);
+    }
+  }
+}
+console.log("Reported answer/conflict checker regressions passed");

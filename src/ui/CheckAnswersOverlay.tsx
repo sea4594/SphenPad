@@ -1,11 +1,12 @@
 import { useCallback, useEffect } from "react";
+import type { AnswerCheckResult } from "../sudokupad/app/answerCheck";
 
 type CheckAnswersOverlayProps = {
-  correct: boolean;
+  result: AnswerCheckResult;
   onClose: () => void;
 };
 
-export function CheckAnswersOverlay({ correct, onClose }: CheckAnswersOverlayProps) {
+export function CheckAnswersOverlay({ result, onClose }: CheckAnswersOverlayProps) {
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -31,13 +32,13 @@ export function CheckAnswersOverlay({ correct, onClose }: CheckAnswersOverlayPro
         style={{ width: "min(360px, 100%)", textAlign: "center" }}
       >
         <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2 }}>
-          {correct ? "👍 Looking good so far! 👍" : "😧 Uh, oh! 😧"}
+          {result === "no-solution" ? "No solution provided." : result === "correct" ? "👍 Looking good so far! 👍" : "😧 Uh, oh! 😧"}
         </div>
-        <div className="muted" style={{ marginTop: 8, fontSize: 14 }}>
-          {correct
-            ? "The digits you entered are correct."
-            : "Did you miss some rules?"}
-        </div>
+        {result !== "no-solution" && (
+          <div className="muted" style={{ marginTop: 8, fontSize: 14 }}>
+            {result === "correct" ? "The digits you entered are correct." : "Did you miss some rules?"}
+          </div>
+        )}
         <button
           className="btn primary"
           style={{ width: "100%", marginTop: 18 }}
