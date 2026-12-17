@@ -13,7 +13,7 @@ import { PauseOverlay } from "./PauseOverlay";
 import { CompletionOverlay } from "./CompletionOverlay";
 import { CheckAnswersOverlay } from "./CheckAnswersOverlay";
 import { checkEnteredAnswers, type AnswerCheckResult } from "../sudokupad/app/answerCheck";
-import { centerAutofillPatches, inferAutofillSymbols, parseAutofillSymbols } from "../sudokupad/app/centerAutofill";
+import { pencilmarkAutofillPatches, inferAutofillSymbols, parseAutofillSymbols } from "../sudokupad/app/centerAutofill";
 import { Keyboard } from "./Keyboard";
 import { SolverTapButton } from "./SolverTapButton";
 import { LINE_GRID_SIZES, normalizeLineGridSize, isFractionalLineSegment, linePointCells } from "./solverLineGrid";
@@ -1740,7 +1740,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
     setCheckResult(checkEnteredAnswers(data.progress, puzzleSolution(data.def), data.def.meta.solutionOverride === undefined ? data.def.logic?.creatorSolutionEntries : undefined));
   }
 
-  function autofillCenterNotes() {
+  function autofillNotes(kind: "center" | "corner") {
     const current = latestDataRef.current;
     if (!current || editor || current.progress.paused || current.progress.status === "complete" || selectiveEraseModeRef.current) return;
     let symbols = inferAutofillSymbols(current.def, current.progress);
@@ -1750,7 +1750,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
       symbols = parseAutofillSymbols(entered);
       if (!symbols) { window.alert("Enter a valid range or list of symbols."); return; }
     }
-    applyPatches(centerAutofillPatches(current.def, current.progress, symbols));
+    applyPatches(pencilmarkAutofillPatches(current.def, current.progress, symbols, kind));
   }
 
   function onReloadPuzzleClick() {
@@ -2727,8 +2727,8 @@ export function PuzzlePage(props: { editor?: boolean }) {
               </SolverTapButton>
 
               <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear big numbers from selected cells" : "Big numbers (Z)"} className={"btn panelBtn panelTool1" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "value" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("value") : setActiveTool("value")}><IconToolBig /></SolverTapButton>
-              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear edge notes from selected cells" : "Edge notes (X)"} className={"btn panelBtn panelTool2" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "corner" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("corner") : setActiveTool("corner")}><IconToolCorner /></SolverTapButton>
-              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear center notes from selected cells" : editor ? "Center notes (C)" : "Center notes (C); hold to autofill"} className={"btn panelBtn panelTool3" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "center" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("center") : setActiveTool("center")} onHold={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? autofillCenterNotes : undefined} holdMs={500}><IconToolCenter /></SolverTapButton>
+              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear edge notes from selected cells" : editor ? "Edge notes (X)" : "Edge notes (X); hold to autofill"} className={"btn panelBtn panelTool2" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "corner" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("corner") : setActiveTool("corner")} onHold={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? () => autofillNotes("corner") : undefined} holdMs={500}><IconToolCorner /></SolverTapButton>
+              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear center notes from selected cells" : editor ? "Center notes (C)" : "Center notes (C); hold to autofill"} className={"btn panelBtn panelTool3" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "center" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("center") : setActiveTool("center")} onHold={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? () => autofillNotes("center") : undefined} holdMs={500}><IconToolCenter /></SolverTapButton>
               <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear highlight from selected cells" : "Highlight (V)"} className={"btn panelBtn panelTool4" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "highlight" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("highlight") : setActiveTool("highlight")}><IconToolHighlight /></SolverTapButton>
               <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear line from selected cells" : "Line (B)"} className={"btn panelBtn panelTool5" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "line" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("line") : setActiveTool("line")}><IconToolLine /></SolverTapButton>
 

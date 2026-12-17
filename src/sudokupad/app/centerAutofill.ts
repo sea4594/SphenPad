@@ -138,8 +138,8 @@ function filterCreatorVariants(def: PuzzleDefinition, progress: PuzzleProgress, 
   }
 }
 
-/** Fill center notes as a single undoable edit. Leave all other state alone. */
-export function centerAutofillPatches(def: PuzzleDefinition, progress: PuzzleProgress, symbols: readonly string[]): Patch[] {
+/** Fill one pencilmark type as a single undoable edit. Leave all other state alone. */
+export function pencilmarkAutofillPatches(def: PuzzleDefinition, progress: PuzzleProgress, symbols: readonly string[], kind: "center" | "corner"): Patch[] {
   const alphabet = [...new Set(symbols.map(normalize).map((value) => usesZeroForTen(def) && value === "10" ? "0" : value).filter(Boolean))];
   if (!alphabet.length) return [];
   const logic = resolvePuzzleCheckerLogic(def.logic, def.meta.solutionOverride, def.scene?.metadata.norowcol ?? def.scene?.unknown?.norowcol);
@@ -156,11 +156,12 @@ export function centerAutofillPatches(def: PuzzleDefinition, progress: PuzzlePro
   const patches: Patch[] = [];
   for (const [k, values] of candidates) {
     const [r, c] = k.split(":").map(Number);
-    // Authored center marks are clues, not mutable solver pencilmarks.
-    if (def.scene?.cells[r]?.[c]?.givenCentremarks?.length) continue;
-    const old = progress.cells[r][c].notes.center;
+    // Authored marks of this type are clues, not mutable solver pencilmarks.
+    const cell = def.scene?.cells[r]?.[c];
+    if ((kind === "center" ? cell?.givenCentremarks : cell?.givenCornermarks)?.length) continue;
+    const old = progress.cells[r][c].notes[kind];
     if (old.size === values.size && [...values].every((value) => old.has(value))) continue;
-    patches.push(patchAt(progress, ["cells", r, c, "notes", "center"], values));
+    patches.push(patchAt(progress, ["cells", r, c, "notes", kind], values));
   }
   return patches;
 }

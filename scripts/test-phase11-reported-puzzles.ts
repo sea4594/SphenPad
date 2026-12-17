@@ -7,7 +7,7 @@ import { makeInitialProgress } from "../src/core/scl";
 import { getSudokuPadLitCells } from "../src/sudokupad/fog/fogState";
 import { createAuthoredPuzzleDefinition } from "../src/sudokupad/creator/nativeAuthoring";
 import { computePuzzleConflictCells, computePuzzleConflictMarks, resolvePuzzleCheckerLogic } from "../src/sudokupad/app/conflicts";
-import { centerAutofillPatches, inferAutofillSymbols, parseAutofillSymbols } from "../src/sudokupad/app/centerAutofill";
+import { pencilmarkAutofillPatches, inferAutofillSymbols, parseAutofillSymbols } from "../src/sudokupad/app/centerAutofill";
 import { applyPatchShared, invertPatch } from "../src/core/undo";
 import { checkEnteredAnswers, computeWrongDigitCells } from "../src/sudokupad/app/answerCheck";
 
@@ -355,53 +355,62 @@ console.log("Reported answer/conflict checker regressions passed");
 }
 
 // Candidate autofill is a snapshot operation on currently entered big digits.
-// It replaces center notes only and is one undoable action in the page.
-{
+// Both note types share candidate logic and one undoable action in the page.
+for (const kind of ["center", "corner"] as const) {
+  const other = kind === "center" ? "corner" : "center";
   const def = createAuthoredPuzzleDefinition({ id: "autofill", rows: 4, cols: 4, meta: {}, subgrid: {r: 2, c: 2} });
   const progress = makeInitialProgress(def);
   progress.selection = [];
   progress.cells[0][0].given = "1"; progress.cells[0][0].value = "1";
   progress.cells[0][2].value = "2";
   progress.cells[3][1].value = "3";
-  progress.cells[1][1].notes.center.add("4");
-  progress.cells[1][1].notes.corner.add("2");
+  progress.cells[1][1].notes[kind].add("4");
+  progress.cells[1][1].notes[other].add("2");
   progress.cells[1][1].highlights.push("#ff0000");
-  progress.cells[0][0].notes.center.add("4");
+  progress.cells[0][0].notes[kind].add("4");
   const symbols = inferAutofillSymbols(def, progress);
   expect(symbols?.join("") === "1234", "4x4 alphabet");
-  const patches = centerAutofillPatches(def, progress, symbols);
-  expect(patches.every((patch) => patch.path[0] === "cells" && patch.path[3] === "notes" && patch.path[4] === "center"), "autofill only edits center notes");
+  const patches = pencilmarkAutofillPatches(def, progress, symbols, kind);
+  expect(patches.every((patch) => patch.path[0] === "cells" && patch.path[3] === "notes" && patch.path[4] === kind), "autofill only edits the requested note type");
   const filled = patches.reduce((state, patch) => applyPatchShared(state, patch), progress);
-  expect([...filled.cells[0][1].notes.center].join("") === "4", "row/column/box exclusions");
-  expect([...filled.cells[1][1].notes.center].join("") === "24", "existing notes are replaced by all eligible values");
-  expect(filled.cells[1][1].notes.corner.has("2") && filled.cells[1][1].highlights[0] === "#ff0000", "other notes and highlights remain unchanged");
+  expect([...filled.cells[0][1].notes[kind]].join("") === "4", "row/column/box exclusions");
+  expect([...filled.cells[1][1].notes[kind]].join("") === "24", "existing notes are replaced by all eligible values");
+  expect(filled.cells[1][1].notes[other].has("2") && filled.cells[1][1].highlights[0] === "#ff0000", "other notes and highlights remain unchanged");
   expect(filled.cells[0][0] === progress.cells[0][0] && filled.cells[0][2] === progress.cells[0][2], "never modify givens or filled cells");
-  expect(centerAutofillPatches(def, filled, symbols).length === 0, "idempotent fill must not add undo history");
+  expect(pencilmarkAutofillPatches(def, filled, symbols, kind).length === 0, "idempotent fill must not add undo history");
   const undone = [...patches].reverse().reduce((state, patch) => applyPatchShared(state, invertPatch(patch)), filled);
-  expect([...undone.cells[1][1].notes.center].join("") === "4" && undone.cells[0][1].notes.center.size === 0, "undo restores original notes");
+  expect([...undone.cells[1][1].notes[kind]].join("") === "4" && undone.cells[0][1].notes[kind].size === 0, "undo restores original notes");
   const redone = patches.reduce((state, patch) => applyPatchShared(state, patch), undone);
-  expect([...redone.cells[1][1].notes.center].join("") === "24", "redo restores all autofilled marks");
+  expect([...redone.cells[1][1].notes[kind]].join("") === "24", "redo restores all autofilled marks");
   // Selection restricts destinations only: outside digits still constrain the
   // selected cells, and outside notes, even incorrect ones, are untouched.
-  progress.cells[2][2].notes.center.add("1");
+  progress.cells[2][2].notes[kind].add("1");
   const selected = {...progress, selection: [{r:1,c:1},{r:0,c:1},{r:0,c:0},{r:0,c:2},{r:1,c:1}]};
-  const selectedPatches = centerAutofillPatches(def, selected, symbols);
+  const selectedPatches = pencilmarkAutofillPatches(def, selected, symbols, kind);
   expect(selectedPatches.length === 2, "fill each selected empty cell once and skip selected digits/givens");
   const selectedFilled = selectedPatches.reduce((state, patch) => applyPatchShared(state, patch), selected);
-  expect([...selectedFilled.cells[0][1].notes.center].join("") === "4" && [...selectedFilled.cells[1][1].notes.center].join("") === "24", "selected notes are replaced using digits from the entire grid");
+  expect([...selectedFilled.cells[0][1].notes[kind]].join("") === "4" && [...selectedFilled.cells[1][1].notes[kind]].join("") === "24", "selected notes are replaced using digits from the entire grid");
   expect(selectedFilled.cells[2][2] === selected.cells[2][2] && selectedFilled.selection === selected.selection, "unselected notes and selection are preserved");
-  expect(centerAutofillPatches(def, {...progress, selection:[{r:0,c:0},{r:0,c:2}]}, symbols).length === 0, "selection with no eligible cells must not fall back to whole-grid fill");
+  expect(pencilmarkAutofillPatches(def, {...progress, selection:[{r:0,c:0},{r:0,c:2}]}, symbols, kind).length === 0, "selection with no eligible cells must not fall back to whole-grid fill");
   const blocked = makeInitialProgress(def);
   blocked.selection = [{r:0,c:0}];
-  blocked.cells[0][0].notes.center.add("4");
+  blocked.cells[0][0].notes[kind].add("4");
   blocked.cells[0][1].value = "1"; blocked.cells[0][2].value = "2"; blocked.cells[0][3].value = "3"; blocked.cells[1][0].value = "4";
-  const cleared = centerAutofillPatches(def, blocked, symbols);
+  const cleared = pencilmarkAutofillPatches(def, blocked, symbols, kind);
   expect(cleared.length === 1 && (cleared[0].next as Set<string>).size === 0, "replace stale notes even when no candidates remain");
   const pageSource = await readFile(new URL("../src/ui/PuzzlePage.tsx", import.meta.url), "utf8");
-  expect(pageSource.includes('holdMs={500}><IconToolCenter /></SolverTapButton>') && pageSource.includes('onHold={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? autofillCenterNotes : undefined}') && !pageSource.includes('IconAutofillCenter'), "hold existing center tool to autofill; no extra button or selective erase interference");
-  expect(pageSource.includes('applyPatches(centerAutofillPatches(current.def, current.progress, symbols));'), "all autofill patches go through one history-recording action");
+  const icon = kind === "center" ? "IconToolCenter" : "IconToolCorner";
+  expect(pageSource.includes(`onHold={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? () => autofillNotes("${kind}") : undefined} holdMs={500}><${icon} /></SolverTapButton>`) && !pageSource.includes('IconAutofillCenter'), "hold existing pencilmark tool to autofill; no extra button or selective erase interference");
+  expect(pageSource.includes('applyPatches(pencilmarkAutofillPatches(current.def, current.progress, symbols, kind));'), "all autofill patches go through one history-recording action");
+  const authored = createAuthoredPuzzleDefinition({ id: "authored-marks", rows: 4, cols: 4, meta: {}, subgrid: {r: 2, c: 2} });
+  const authoredProgress = makeInitialProgress(authored);
+  authoredProgress.selection = [{r:0,c:0}];
+  const authoredCell = authored.scene!.cells[0][0];
+  authoredCell[kind === "center" ? "givenCentremarks" : "givenCornermarks"] = ["1"];
+  expect(pencilmarkAutofillPatches(authored, authoredProgress, symbols, kind).length === 0, "preserve authored marks of the requested type");
+  expect(pencilmarkAutofillPatches(authored, authoredProgress, symbols, other).length === 1, "authored marks do not block autofill of the other type");
   const noRegions = {...def, logic: {regions: []}};
-  const markAt = (puzzle: typeof def, r: number, c: number) => centerAutofillPatches(puzzle, progress, symbols).find((patch) => patch.path[1] === r && patch.path[2] === c)?.next as Set<string> | undefined;
+  const markAt = (puzzle: typeof def, r: number, c: number) => pencilmarkAutofillPatches(puzzle, progress, symbols, kind).find((patch) => patch.path[1] === r && patch.path[2] === c)?.next as Set<string> | undefined;
   expect(markAt(noRegions, 1, 1)?.has("1"), "undefined regions must not invent box exclusions");
   const outlined = {...def, logic: {regions: [Array.from({length:16}, (_, i) => ({r: Math.floor(i/4), c: i%4}))]}};
   expect(markAt(outlined, 1, 1)?.has("1"), "whole-board outline is not an exclusion group");
@@ -431,8 +440,8 @@ console.log("Reported answer/conflict checker regressions passed");
   fogProgress.cells[0][2].given = "2";
   fogProgress.cells[0][2].value = undefined;
   fogProgress.cells[0][0].given = "1";
-  const fogPatches = centerAutofillPatches(fog, fogProgress, symbols);
+  const fogPatches = pencilmarkAutofillPatches(fog, fogProgress, symbols, kind);
   expect(fogPatches.length === 1 && fogPatches[0].path[1] === 0 && fogPatches[0].path[2] === 1, "autofill must not edit fog-covered cells");
   expect((fogPatches[0].next as Set<string>).has("2") && !(fogPatches[0].next as Set<string>).has("1"), "hidden givens must not exclude marks; visible givens must");
 }
-console.log("Preview isolation, wrong digit checker and center pencilmark autofill regressions passed");
+console.log("Preview isolation, wrong digit checker and center/corner pencilmark autofill regressions passed");
