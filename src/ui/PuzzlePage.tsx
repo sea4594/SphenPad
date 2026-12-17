@@ -13,6 +13,7 @@ import { PauseOverlay } from "./PauseOverlay";
 import { CompletionOverlay } from "./CompletionOverlay";
 import { CheckAnswersOverlay } from "./CheckAnswersOverlay";
 import { Keyboard } from "./Keyboard";
+import { SolverTapButton } from "./SolverTapButton";
 import { LINE_GRID_SIZES, normalizeLineGridSize, isFractionalLineSegment, linePointCells } from "./solverLineGrid";
 import { removeProgressLine, type ProgressLineTarget } from "../sudokupad/app/progressScene";
 import { GridCanvas } from "./GridCanvas";
@@ -570,8 +571,6 @@ export function PuzzlePage(props: { editor?: boolean }) {
   const holdSyncPendingRef = useRef(false);
   const activeHoldRef = useRef<"undo" | "redo" | null>(null);
   const activeHoldKeyRef = useRef<"n" | "m" | null>(null);
-  const selectModeHoldTimerRef = useRef<number | null>(null);
-  const selectModeHoldTriggeredRef = useRef(false);
   const undoRef = useRef<() => void>(() => {});
   const redoRef = useRef<() => void>(() => {});
   const metadataRefreshInFlightRef = useRef(new Set<string>());
@@ -590,13 +589,20 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const target = event.target;
     if (!(target instanceof Element)) return;
     const button = target.closest("button");
-    if (button instanceof HTMLButtonElement) button.blur();
+    // Solver controls do not acquire focus on pointer-down. Do not blur them
+    // during release, before their own input handler runs.
+    if (button instanceof HTMLButtonElement && !button.hasAttribute("data-solver-tap")) button.blur();
   }
 
   function onShellPointerDownCapture(event: React.PointerEvent<HTMLDivElement>) {
     const data = latestDataRef.current;
     const target = event.target;
     if (!(target instanceof Element)) return;
+    // Only consecutive board taps qualify as a double tap. A control press
+    // also finishes any still-open selection gesture before the control acts.
+    if (target.closest(".kbdPanel")) {
+      event.currentTarget.querySelector(".sphenpad-board-interaction")?.dispatchEvent(new Event("sphenpad:solver-control-input"));
+    }
     if (selectiveEraseModeRef.current && !target.closest(data?.progress.activeTool === "line"
       ? ".sphenpad-board-interaction, .keyButtonBackspace"
       : ".panelTool1, .panelTool2, .panelTool3, .panelTool4, .panelTool5, .keyButtonBackspace")) {
@@ -1500,26 +1506,6 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const cols = data.progress.cells[0]?.length ?? 0;
     if (!rows || !cols) return;
     setSelection(Array.from({ length: rows * cols }, (_, index) => ({ r: Math.floor(index / cols), c: index % cols })));
-  }
-
-  function startSelectModeHold() {
-    if (selectModeHoldTimerRef.current !== null) window.clearTimeout(selectModeHoldTimerRef.current);
-    selectModeHoldTriggeredRef.current = false;
-    selectModeHoldTimerRef.current = window.setTimeout(() => {
-      selectModeHoldTimerRef.current = null;
-      selectModeHoldTriggeredRef.current = true;
-      selectAllCells();
-    }, 500);
-  }
-
-  function stopSelectModeHold() {
-    if (selectModeHoldTimerRef.current !== null) { window.clearTimeout(selectModeHoldTimerRef.current); selectModeHoldTimerRef.current = null; }
-    if (selectModeHoldTriggeredRef.current) window.setTimeout(() => { selectModeHoldTriggeredRef.current = false; }, 250);
-  }
-
-  function clickSelectMode() {
-    if (selectModeHoldTriggeredRef.current) { selectModeHoldTriggeredRef.current = false; return; }
-    toggleSelectionMode();
   }
 
   async function restartPuzzleFromCache(resetTimer: boolean) {
@@ -2734,29 +2720,27 @@ export function PuzzlePage(props: { editor?: boolean }) {
               >
                 <IconRedo />
               </button>
-              <button
+              <SolverTapButton
                 className={"btn panelBtn panelSelectToggle" + (data.progress.multiSelect ? " primary" : "")}
-                onPointerDown={startSelectModeHold}
-                onPointerUp={stopSelectModeHold}
-                onPointerLeave={stopSelectModeHold}
-                onPointerCancel={stopSelectModeHold}
-                onContextMenu={(event) => event.preventDefault()}
-                onClick={clickSelectMode}
+                onTap={toggleSelectionMode}
+                onHold={selectAllCells}
+                holdMs={500}
                 title={`${data.progress.multiSelect ? "Multi-touch selection enabled" : "Single-touch selection enabled"}; hold to select all cells`}
               >
                 <IconSelectMode multi={data.progress.multiSelect} />
-              </button>
+              </SolverTapButton>
 
-              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear big numbers from selected cells" : "Big numbers (Z)"} className={"btn panelBtn panelTool1" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "value" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("value") : setActiveTool("value")}><IconToolBig /></button>
-              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear edge notes from selected cells" : "Edge notes (X)"} className={"btn panelBtn panelTool2" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "corner" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("corner") : setActiveTool("corner")}><IconToolCorner /></button>
-              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear center notes from selected cells" : "Center notes (C)"} className={"btn panelBtn panelTool3" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "center" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("center") : setActiveTool("center")}><IconToolCenter /></button>
-              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear highlight from selected cells" : "Highlight (V)"} className={"btn panelBtn panelTool4" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "highlight" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("highlight") : setActiveTool("highlight")}><IconToolHighlight /></button>
-              <button title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear line from selected cells" : "Line (B)"} className={"btn panelBtn panelTool5" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "line" ? " primary" : "")} onClick={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("line") : setActiveTool("line")}><IconToolLine /></button>
+              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear big numbers from selected cells" : "Big numbers (Z)"} className={"btn panelBtn panelTool1" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "value" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("value") : setActiveTool("value")}><IconToolBig /></SolverTapButton>
+              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear edge notes from selected cells" : "Edge notes (X)"} className={"btn panelBtn panelTool2" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "corner" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("corner") : setActiveTool("corner")}><IconToolCorner /></SolverTapButton>
+              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear center notes from selected cells" : "Center notes (C)"} className={"btn panelBtn panelTool3" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "center" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("center") : setActiveTool("center")}><IconToolCenter /></SolverTapButton>
+              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear highlight from selected cells" : "Highlight (V)"} className={"btn panelBtn panelTool4" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "highlight" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("highlight") : setActiveTool("highlight")}><IconToolHighlight /></SolverTapButton>
+              <SolverTapButton title={selectiveEraseMode && data.progress.activeTool !== "line" ? "Clear line from selected cells" : "Line (B)"} className={"btn panelBtn panelTool5" + (selectiveEraseMode && data.progress.activeTool !== "line" ? " selectiveEraseTarget" : data.progress.activeTool === "line" ? " primary" : "")} onTap={() => selectiveEraseModeRef.current && latestDataRef.current?.progress.activeTool !== "line" ? clearSelectedTool("line") : setActiveTool("line")}><IconToolLine /></SolverTapButton>
 
               <div className="panelMainGrid">
                 {(data.progress.activeTool === "value" || data.progress.activeTool === "center" || data.progress.activeTool === "corner") ? (
                   <Keyboard
                     compact
+                    solverPointerInput
                     kind="numbers"
                     progress={data.progress}
                     onDigit={applyDigit}
@@ -2771,6 +2755,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
                 {data.progress.activeTool === "highlight" ? (
                   <Keyboard
                     compact
+                    solverPointerInput
                     kind="highlight"
                     progress={data.progress}
                     onColor={applyHighlight}
@@ -2785,6 +2770,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
                 {data.progress.activeTool === "line" ? (
                   <Keyboard
                     compact
+                    solverPointerInput
                     kind="line"
                     progress={data.progress}
                     onBackspace={handleBackspace}

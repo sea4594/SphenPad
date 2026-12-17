@@ -16,6 +16,7 @@ export type CreatorSnapMode = "centers" | "edges" | "corners";
 export type CreatorBoardPoint = { r: number; c: number };
 
 type DragState = {
+  pointerId?: number;
   last: CellRC;
   path: CellRC[];
   segments: BoardLineSegment[];
@@ -836,9 +837,34 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     return ids[index];
   }
 
+  function cancel(event?: React.PointerEvent<SVGSVGElement>) {
+    const drag = dragRef.current;
+    if (event && drag?.pointerId !== undefined && drag.pointerId !== event.pointerId) return;
+    if (drag && props.getCurrentProgress) tapRef.current = null;
+    clearLongPress();
+    clearShapeHold(drag);
+    if (drag?.freeLineColor !== undefined) clearFreeLinePreview();
+    if (drag?.selectionSet && !drag.longPressTriggered) publishSelection([...drag.selectionSet].map(rcFromKey));
+    dragRef.current = null;
+    dragTransformRef.current = null;
+    if (selectionPreviewRafRef.current !== null) window.cancelAnimationFrame(selectionPreviewRafRef.current);
+    selectionPreviewRafRef.current = null;
+    pendingSelectionPreviewRef.current = null;
+    setSelectionPreview(null);
+    setCreatorPointPreview(null);
+    setCreatorEditPathPreview(null);
+    setPreview(null);
+    clearSolverLinePreview();
+  }
+
   function onPointerDown(event: React.PointerEvent<SVGSVGElement>) {
-    const progress = props.getCurrentProgress?.() ?? props.progress;
     if (!interactive) return;
+    if (props.getCurrentProgress && event.button !== 0) return;
+    if (props.getCurrentProgress) event.preventDefault();
+    // A new solver touch supersedes the previous board gesture. Its old
+    // pointer-up/cancel must not finish or clear the new gesture.
+    if (props.getCurrentProgress && dragRef.current) { cancel(); tapRef.current = null; }
+    const progress = props.getCurrentProgress?.() ?? props.progress;
     clearLongPress();
     clearShapeHold(dragRef.current);
     captureDragTransform();
@@ -948,7 +974,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       const point = pointerGridPoint(event.clientX, event.clientY);
       if (size === "free" && point) {
         const start = { r: Math.max(0, Math.min(rows, point.gy)), c: Math.max(0, Math.min(cols, point.gx)) };
-        dragRef.current = { last: start, path: [start], segments: [], moved: false, freeLineColor: progress.linePaletteColor, shapeRaw: [start], shapeAnchor: start,
+        dragRef.current = { pointerId: props.getCurrentProgress ? event.pointerId : undefined, last: start, path: [start], segments: [], moved: false, freeLineColor: progress.linePaletteColor, shapeRaw: [start], shapeAnchor: start,
           startClientX: event.clientX, startClientY: event.clientY, lastClientX: event.clientX, lastClientY: event.clientY };
         clearFreeLinePreview();
         return;
@@ -963,6 +989,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       if (!initial) return;
       const raw = point ? { r: Math.max(0, Math.min(rows, point.gy)), c: Math.max(0, Math.min(cols, point.gx)) } : undefined;
       dragRef.current = {
+        pointerId: props.getCurrentProgress ? event.pointerId : undefined,
         last: initial, path: [initial], segments: [], moved: false, lineKind: kind, lineGridSize: resolution,
         ...(props.onFreeLine && raw ? { shapeRaw: [raw], shapeAnchor: raw } : {}),
         startClientX: event.clientX, startClientY: event.clientY,
@@ -981,6 +1008,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     const mode: DragState["selectionMode"] = progress.multiSelect ? (selected ? "remove" : "add") : "replace";
     if (mode === "remove") next.delete(key); else next.add(key);
     const drag: DragState = {
+      pointerId: props.getCurrentProgress ? event.pointerId : undefined,
       last: cell, path: [cell], segments: [], moved: false,
       selectionSet: next, selectionMode: mode,
       startedSelected: selected, startedSelectionSize: current.size, startedCellKey: key,
@@ -997,7 +1025,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
 
   function onPointerMove(event: React.PointerEvent<SVGSVGElement>) {
     const drag = dragRef.current;
-    if (!interactive || !drag) return;
+    if (!interactive || !drag || (drag.pointerId !== undefined && drag.pointerId !== event.pointerId)) return;
     if (drag.creatorPathPointIndex !== undefined && drag.creatorEditPath) {
       const cell = props.creatorEditPathSnapped ? creatorSnappedPoint(event.clientX, event.clientY) : nearestCenter(event.clientX, event.clientY);
       if (!cell) return;
@@ -1138,7 +1166,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   function onPointerUp(event: React.PointerEvent<SVGSVGElement>) {
     const progress = props.getCurrentProgress?.() ?? props.progress;
     const drag = dragRef.current;
-    if (!interactive || !drag) return;
+    if (!interactive || !drag || (drag.pointerId !== undefined && drag.pointerId !== event.pointerId)) return;
     clearLongPress();
     if (drag.creatorPathPointIndex !== undefined && drag.creatorEditPath) {
       const cell = (props.creatorEditPathSnapped ? creatorSnappedPoint(event.clientX, event.clientY) : nearestCenter(event.clientX, event.clientY)) ?? drag.creatorEditPath[drag.creatorPathPointIndex];
@@ -1229,27 +1257,19 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) return;
+    const onSolverControlInput = () => {
+      tapRef.current = null;
+      // A second finger may press a keypad/tool before the board finger is
+      // released. Finalize selection now, not after the control has acted.
+      if (props.getCurrentProgress && dragRef.current?.selectionSet) cancel();
+    };
     overlay.addEventListener("sphenpad:cancel-interaction", abortForNavigation);
-    return () => overlay.removeEventListener("sphenpad:cancel-interaction", abortForNavigation);
+    overlay.addEventListener("sphenpad:solver-control-input", onSolverControlInput);
+    return () => {
+      overlay.removeEventListener("sphenpad:cancel-interaction", abortForNavigation);
+      overlay.removeEventListener("sphenpad:solver-control-input", onSolverControlInput);
+    };
   });
-
-  function cancel() {
-    clearLongPress();
-    const drag = dragRef.current;
-    clearShapeHold(drag);
-    if (drag?.freeLineColor !== undefined) clearFreeLinePreview();
-    if (drag?.selectionSet) publishSelection([...drag.selectionSet].map(rcFromKey));
-    dragRef.current = null;
-    dragTransformRef.current = null;
-    if (selectionPreviewRafRef.current !== null) window.cancelAnimationFrame(selectionPreviewRafRef.current);
-    selectionPreviewRafRef.current = null;
-    pendingSelectionPreviewRef.current = null;
-    setSelectionPreview(null);
-    setCreatorPointPreview(null);
-    setCreatorEditPathPreview(null);
-    setPreview(null);
-    clearSolverLinePreview();
-  }
 
   const visualSelection = selectionPreview ?? progress.selection;
   const selectionPath = useMemo(() => {
@@ -1271,6 +1291,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       onPointerMove={interactive ? onPointerMove : undefined}
       onPointerUp={interactive ? onPointerUp : undefined}
       onPointerCancel={interactive ? cancel : undefined}
+      onLostPointerCapture={interactive && props.getCurrentProgress ? cancel : undefined}
       onPointerLeave={interactive ? cancel : undefined}
       aria-hidden="true"
     >

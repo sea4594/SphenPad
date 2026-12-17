@@ -159,9 +159,9 @@ function keyboardMatchingFunction(state) {
 assert.match(fs.readFileSync(path.join(root, 'src/ui/Keyboard.tsx'), 'utf8'), /onContextMenu=\{props\.onLongPress/g, 'long-press color buttons must suppress native context menus');
 assert.match(interaction, /props\.onDoubleCell\(rc, drag\.longPressCycleIndex \?\? 0\)/, 'long press must continue cycling matches');
 const pointerJs = extract(interaction, 'onPointerUp');
-function pointerUpCase({ lastTap, longPressTriggered, startedSelected = false }) {
+function pointerUpCase({ lastTap, longPressTriggered, startedSelected = false, pointerId, releasePointerId }) {
   const published = []; const events = []; let matched = 0;
-  const drag = { last: { r: 0, c: 0 }, path: [], segments: [], moved: false, selectionSet: new Set(['0,0']), startedSelected, startedSelectionSize: startedSelected ? 1 : 0, startedCellKey: '0,0', longPressTriggered };
+  const drag = { pointerId, last: { r: 0, c: 0 }, path: [], segments: [], moved: false, selectionSet: new Set(['0,0']), startedSelected, startedSelectionSize: startedSelected ? 1 : 0, startedCellKey: '0,0', longPressTriggered };
   const dragRef = { current: drag }, tapRef = { current: lastTap ? { cellKey: '0,0', pointerType: 'mouse', timestamp: Date.now() - 100 } : null };
   const scope = {
     dragRef, tapRef, progress: { activeTool: 'value', multiSelect: false }, interactive: true,
@@ -176,7 +176,7 @@ function pointerUpCase({ lastTap, longPressTriggered, startedSelected = false })
   };
   const names = Object.keys(scope);
   const fn = new Function(...names, `${pointerJs}\nreturn onPointerUp;`)(...names.map((name) => scope[name]));
-  fn({ pointerType: 'mouse', clientX: 3, clientY: 3 });
+  fn({ pointerId: releasePointerId, pointerType: 'mouse', clientX: 3, clientY: 3 });
   return { published, matched, dragRef, events };
 }
 let result = pointerUpCase({ lastTap: true, longPressTriggered: false });
@@ -188,4 +188,7 @@ result = pointerUpCase({ lastTap: false, longPressTriggered: true });
 assert.equal(result.published.length, 0, 'long-press release must not overwrite its previously selected matching group');
 result = pointerUpCase({ lastTap: false, longPressTriggered: false });
 assert.equal(result.published.length, 1, 'ordinary taps must still finalize their normal selection');
+result = pointerUpCase({ lastTap: false, longPressTriggered: false, pointerId: 12, releasePointerId: 11 });
+assert.equal(result.published.length, 0, 'late release from older touch must not publish a newer gesture');
+assert.equal(result.dragRef.current.pointerId, 12, 'newer gesture stays active');
 console.log('Cell matching: value/highlight/marks/line/multi-select and pointer-release regressions passed');

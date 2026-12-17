@@ -17,7 +17,7 @@ const extract = (name) => {
   assert.ok(fn, `Missing ${name}`);
   return fn.getText(ast);
 };
-const names = ['rcKey', 'sameSelection', 'segKey', 'lineKindNamespace', 'segKeyWithKind', 'isPatchLike', 'toPatchEntry', 'normalizeSelection', 'toHistoryEntry', 'toHistorySelection', 'selectionOnlyTransition', 'isSelectionOnlyHistoryEntry', 'makeSelectionHistoryEntry', 'normalizeUndoSelectionHistory', 'normalizeRedoSelectionHistory', 'splitTrailingSelectionHistory', 'withTrailingSelectionHistoryEntry', 'normalizeSelectionHistories', 'symbolSortRank', 'compareSymbols', 'maybePromoteToInProgress', 'persist', 'applyPatches', 'pushPatch', 'applySessionPatches', 'pushSessionPatch', 'updateSessionField', 'persistHistory', 'flushHeldHistory', 'undo', 'redo', 'stopHoldRepeat', 'startHoldRepeat', 'runHoldAction', 'setSelection', 'setActiveTool', 'applyDigit', 'clearFeatureType', 'handleBackspace', 'onLineTapCell', 'onLineTapEdge', 'onLineStroke'];
+const names = ['rcKey', 'sameSelection', 'segKey', 'lineKindNamespace', 'segKeyWithKind', 'isPatchLike', 'toPatchEntry', 'normalizeSelection', 'toHistoryEntry', 'toHistorySelection', 'selectionOnlyTransition', 'isSelectionOnlyHistoryEntry', 'makeSelectionHistoryEntry', 'normalizeUndoSelectionHistory', 'normalizeRedoSelectionHistory', 'splitTrailingSelectionHistory', 'withTrailingSelectionHistoryEntry', 'normalizeSelectionHistories', 'symbolSortRank', 'compareSymbols', 'maybePromoteToInProgress', 'persist', 'applyPatches', 'pushPatch', 'applySessionPatches', 'pushSessionPatch', 'updateSessionField', 'persistHistory', 'flushHeldHistory', 'undo', 'redo', 'stopHoldRepeat', 'startHoldRepeat', 'runHoldAction', 'setSelection', 'setActiveTool', 'applyDigit', 'selectMatchingCells', 'clearFeatureType', 'handleBackspace', 'onLineTapCell', 'onLineTapEdge', 'onLineStroke'];
 const keyboardEffect = find((node) => ts.isCallExpression(node) && node.expression.getText(ast) === 'useEffect' && node.arguments[0]?.getText(ast).includes('const toolCycle:'));
 assert.ok(keyboardEffect, 'Missing keyboard listener');
 const undoModule = { exports: {} };
@@ -107,3 +107,34 @@ assert.deepEqual(progress().cells, before.progress.cells, 'native repeat must no
 const paper = read('src/ui/playableGridPaper.ts');
 assert.match(paper, /insertBefore\(paper, svg\.querySelector\([^\n]+data-sphenpad-fog-root="cover"/);
 console.log('Rapid solver input: same-render keys, tool/selection changes, line edits, 21-step held undo/redo, and final sync passed');
+
+// Exercise actual solver mutations through the same pointer controller as the
+// UI, with no React rerender, no synthetic click and no pause after a hold.
+const pointerModule = { exports: {} };
+new Function('exports', 'setTimeout', 'clearTimeout', compile(read('src/ui/solverTap.ts')))(pointerModule.exports, scope.window.setTimeout, scope.window.clearTimeout);
+const buttonTarget = { isConnected: true, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0, right: 50, bottom: 50 }) };
+const pointer = { pointerId: 1, button: 0, currentTarget: buttonTarget, clientX: 20, clientY: 20, preventDefault() {} };
+const button = (onTap, onHold) => pointerModule.exports.createSolverTapHandlers(() => ({onTap, onHold}));
+const tap = (handler) => { handler.onPointerDown(pointer); handler.onPointerUp(pointer); };
+latestDataRef.current = {...initial, undo: [], redo: [], progress: {...initial.progress, cells: Array.from({length: 2}, () => Array.from({length: 3}, makeCell))}};
+const valueTool = button(() => api.setActiveTool('value'));
+const centerTool = button(() => api.setActiveTool('center'));
+const cornerTool = button(() => api.setActiveTool('corner'));
+const digit = (d) => button(() => api.applyDigit(d), () => api.selectMatchingCells(d));
+const d1 = digit('1'), d2 = digit('2'), d3 = digit('3'), d4 = digit('4'), d5 = digit('5'), d6 = digit('6');
+const aCell = button(() => api.setSelection([{r:0,c:0}]));
+const bCell = button(() => api.setSelection([{r:0,c:1}]));
+const cCell = button(() => api.setSelection([{r:0,c:2}]));
+for (let i=0;i<12;i++) {
+  tap(valueTool); tap(aCell); tap(d1); tap(bCell); tap(d1);
+  tap(cCell); d1.onPointerDown(pointer); advance(600); d1.onPointerUp(pointer);
+  assert.deepEqual(progress().selection, [{r:0,c:0},{r:0,c:1}], 'hold must select both 1s');
+  tap(d2); tap(centerTool); tap(cCell); tap(d3); tap(d4);
+  tap(cornerTool); tap(d5); tap(d6);
+  assert.equal(progress().cells[0][0].value,'2'); assert.equal(progress().cells[0][1].value,'2');
+  assert.deepEqual([...progress().cells[0][2].notes.center],['3','4']);
+  assert.deepEqual([...progress().cells[0][2].notes.corner],['5','6']);
+  // Reset just the test fixture, with no interaction delay between iterations.
+  latestDataRef.current = {...initial, undo: [], redo: [], progress: {...initial.progress, cells: Array.from({length: 2}, () => Array.from({length: 3}, makeCell))}};
+}
+console.log('Mixed pointer solver sequence: 12 rapid tool/digit/selection cycles with immediate post-hold edits passed');

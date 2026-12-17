@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import type { PuzzleProgress } from "../core/model";
 import { IconBackspace, IconCycle, IconSettings } from "./icons";
 import { highlightPalettePages, linePalette } from "./toolPalettes";
+import { SolverTapButton } from "./SolverTapButton";
 
 const alphabetPages: ReadonlyArray<ReadonlyArray<string>> = [
   ["A", "B", "C", "D", "E", "F", "G", "H", "I"],
@@ -20,6 +21,7 @@ export function Keyboard(props: {
   title?: string;
   hideEntryModeButtons?: boolean;
   compact?: boolean;
+  solverPointerInput?: boolean;
 
   onDigit?: (d: string) => void;
   onDigitLongPress?: (d: string) => void;
@@ -39,23 +41,25 @@ export function Keyboard(props: {
 }) {
   const { kind, progress } = props;
   const compact = Boolean(props.compact);
+  const EntryKey = props.solverPointerInput ? SolverKey : Key;
+  const EntryColorKey = props.solverPointerInput ? SolverColorKey : ColorKey;
 
   if (kind === "numbers") {
     const keys = digits(progress.alphabetMode, progress.alphabetPage ?? 0);
     const grid = (
       <Grid3x4 compact={compact}>
         {keys.map((k) => (
-          <Key key={k} className="keyButtonValue" onClick={() => props.onDigit?.(k)} onLongPress={() => props.onDigitLongPress?.(k)}>{k}</Key>
+          <EntryKey key={k} className="keyButtonValue" onClick={() => props.onDigit?.(k)} onLongPress={() => props.onDigitLongPress?.(k)}>{k}</EntryKey>
         ))}
         {progress.alphabetMode ? (
-          <Key className="keyButtonCycle keyButtonCycleIcon" onClick={() => props.onCycleAlphabetPage?.()} title="Cycle letter page">
+          <EntryKey className="keyButtonCycle keyButtonCycleIcon" onClick={() => props.onCycleAlphabetPage?.()} title="Cycle letter page">
             <IconCycle size={17} />
-          </Key>
+          </EntryKey>
         ) : (
-          <Key className="keyButtonValue" onClick={() => props.onDigit?.("0")} onLongPress={() => props.onDigitLongPress?.("0")}>0</Key>
+          <EntryKey className="keyButtonValue" onClick={() => props.onDigit?.("0")} onLongPress={() => props.onDigitLongPress?.("0")}>0</EntryKey>
         )}
-        <Key className="keyButtonCycle" onClick={() => props.onToggleAlphabet?.()}>{progress.alphabetMode ? "123" : "ABC"}</Key>
-        <Key className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></Key>
+        <EntryKey className="keyButtonCycle" onClick={() => props.onToggleAlphabet?.()}>{progress.alphabetMode ? "123" : "ABC"}</EntryKey>
+        <EntryKey className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></EntryKey>
       </Grid3x4>
     );
 
@@ -90,11 +94,11 @@ export function Keyboard(props: {
     const grid = (
       <Grid3x4 compact={compact}>
         {palette.map((c) => (
-          <ColorKey key={c} color={c} onClick={() => props.onColor?.(c)} onLongPress={() => props.onColorLongPress?.(c)} />
+          <EntryColorKey key={c} color={c} onClick={() => props.onColor?.(c)} onLongPress={() => props.onColorLongPress?.(c)} />
         ))}
-        <ColorKey color="#ffffff" onClick={() => props.onWhite?.()} onLongPress={() => props.onColorLongPress?.("#ffffff")} />
-        <Key onClick={() => props.onFlipPalette?.()}>⇄</Key>
-        <Key className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></Key>
+        <EntryColorKey color="#ffffff" onClick={() => props.onWhite?.()} onLongPress={() => props.onColorLongPress?.("#ffffff")} />
+        <EntryKey onClick={() => props.onFlipPalette?.()}>⇄</EntryKey>
+        <EntryKey className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></EntryKey>
       </Grid3x4>
     );
 
@@ -115,7 +119,7 @@ export function Keyboard(props: {
   const lineGrid = (
     <Grid3x4 compact={compact}>
       {linePalette.map((c) => (
-        <ColorKey
+        <EntryColorKey
           key={c}
           color={c}
           selected={progress.linePaletteColor.toLowerCase() === c.toLowerCase()}
@@ -123,16 +127,16 @@ export function Keyboard(props: {
           onLongPress={() => props.onColorLongPress?.(c)}
         />
       ))}
-      <ColorKey
+      <EntryColorKey
         color="#ffffff"
         selected={progress.linePaletteColor.toLowerCase() === "#ffffff"}
         onClick={() => props.onColor?.("#ffffff")}
         onLongPress={() => props.onColorLongPress?.("#ffffff")}
       />
-      {props.onLineSettings ? <Key className="keyButtonValue keyButtonCycleIcon" onClick={props.onLineSettings} title="Line settings">
+      {props.onLineSettings ? <EntryKey className="keyButtonValue keyButtonCycleIcon" onClick={props.onLineSettings} title="Line settings">
         <IconSettings />
-      </Key> : <Key active={progress.lineDoubleMode} className="keyButtonValue" onClick={props.onToggleDoubleLine} title="Toggle double-line mode">2x</Key>}
-      <Key className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></Key>
+      </EntryKey> : <EntryKey active={progress.lineDoubleMode} className="keyButtonValue" onClick={props.onToggleDoubleLine} title="Toggle double-line mode">2x</EntryKey>}
+      <EntryKey className="keyButtonBackspace" onClick={() => props.onBackspace?.()} onLongPress={props.onBackspaceLongPress} title="Backspace (hold to clear a tool)"><IconBackspace size={26} /></EntryKey>
     </Grid3x4>
   );
 
@@ -164,7 +168,26 @@ function Grid3x4(props: { children: React.ReactNode; compact?: boolean }) {
   );
 }
 
-function Key(props: { children: React.ReactNode; onClick?: () => void; onLongPress?: () => void; style?: React.CSSProperties; title?: string; className?: string; active?: boolean }) {
+type KeyProps = { children: React.ReactNode; onClick?: () => void; onLongPress?: () => void; style?: React.CSSProperties; title?: string; className?: string; active?: boolean };
+type ColorKeyProps = { color: string; onClick?: () => void; onLongPress?: () => void; label?: string; selected?: boolean };
+
+function SolverKey(props: KeyProps) {
+  return <SolverTapButton
+    className={"btn keyButton" + (props.active ? " primary" : "") + (props.className ? ` ${props.className}` : "")}
+    style={{ height: "100%", ...props.style }} title={props.title} onTap={props.onClick} onHold={props.onLongPress}>
+    {props.children}
+  </SolverTapButton>;
+}
+
+function SolverColorKey(props: ColorKeyProps) {
+  return <SolverTapButton className={"btn keyButton colorKey" + (props.selected ? " is-selected" : "")}
+    title={props.label ?? props.color} aria-pressed={props.selected} onTap={props.onClick} onHold={props.onLongPress}
+    style={{ height: "100%", background: props.color, borderColor: "rgba(255,255,255,.18)" }}>
+    {props.label ? <span style={{ mixBlendMode: "difference" }}>{props.label}</span> : ""}
+  </SolverTapButton>;
+}
+
+function Key(props: KeyProps) {
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClickRef = useRef(false);
 
@@ -207,7 +230,7 @@ function Key(props: { children: React.ReactNode; onClick?: () => void; onLongPre
   );
 }
 
-function ColorKey(props: { color: string; onClick?: () => void; onLongPress?: () => void; label?: string; selected?: boolean }) {
+function ColorKey(props: ColorKeyProps) {
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClickRef = useRef(false);
 

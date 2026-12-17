@@ -92,7 +92,7 @@ expect(
 expect(appCss.includes(".sphenpad-native-board.preview.fitted > .sphenpad-sudokupad-renderer") && appCss.includes("width: var(--sphenpad-board-fit-width) !important") && appCss.includes("height: var(--sphenpad-board-fit-height) !important"), "preview thumbnails must use the largest explicit contain-fit size without cropping rectangular puzzles");
 expect(theme.includes('selectionOutlineThickness: "medium"'), "new/default selection outline thickness must be medium");
 expect(!puzzlePage.includes("useEffect(() => {\n    void refreshFolders();\n  }, []);"), "opening a puzzle must not eagerly hydrate the entire puzzle library for the folder picker");
-expect(puzzlePage.includes("startSelectModeHold") && puzzlePage.includes("selectAllCells") && puzzlePage.includes("hold to select all cells"), "solver multi-select button must select the full grid on press-and-hold without toggling mode");
+expect(puzzlePage.includes("onHold={selectAllCells}") && puzzlePage.includes("onTap={toggleSelectionMode}") && puzzlePage.includes("hold to select all cells"), "solver multi-select button must select the full grid on press-and-hold without toggling mode");
 expect(creatorEditor.includes("startSelectModeHold") && creatorEditor.includes("selectAllGridCells") && creatorEditor.includes("hold to select all cells"), "creator multi-select button must select the full grid on press-and-hold without toggling mode");
 expect(creatorEditor.includes('conflictCheckerEnabled={activeCatalogElement === "regions" ? false : theme.conflictChecker}') && creatorEditor.includes('hideAuthoredEntries={activeCatalogElement === "regions"}') && creatorEditor.includes("liveCreatorConflictCells") && creatorEditor.includes("validateGrid(data.def"), "creator live conflict checking must cover authored constraints while Regions mode suppresses conflict rendering and authored entries");
 expect(creatorEditor.includes("<SettingsOverlay") && creatorEditor.includes("topbarSettingsButton"), "creator editor must expose the same Settings overlay as the solver");
@@ -127,5 +127,6 @@ await import("./test-matching-cell-selection.cjs");
 await import("./test-creator-gesture-polish.cjs");
 
 await import("./test-rapid-solver-input.cjs");
+await import("./test-solver-pointer-input.cjs");
 
 await import("./test-solver-line-preview.cjs");
