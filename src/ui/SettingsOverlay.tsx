@@ -60,6 +60,7 @@ export function SettingsOverlay(props: { onClose: () => void; fromPauseMenu?: bo
     compactMarks,
     labelRowsCols,
     conflictChecker,
+    wrongDigitChecker,
     selectionColor,
     selectionOutlineThickness,
     highlightTransparency,
@@ -70,6 +71,7 @@ export function SettingsOverlay(props: { onClose: () => void; fromPauseMenu?: bo
     setCompactMarks,
     setLabelRowsCols,
     setConflictChecker,
+    setWrongDigitChecker,
     setSelectionColor,
     setSelectionOutlineThickness,
     setHighlightTransparency,
@@ -247,6 +249,19 @@ export function SettingsOverlay(props: { onClose: () => void; fromPauseMenu?: bo
                 className={"switch" + (conflictChecker ? " is-on" : "")}
                 onClick={() => setConflictChecker(!conflictChecker)}
                 aria-label="Toggle conflict checker"
+              >
+                <span className="switchThumb" />
+              </button>
+            </div>
+
+            <div className="settingsRow" style={{ marginTop: 4 }}>
+              <div className="muted">Wrong digit checker</div>
+              <button
+                className={"switch" + (wrongDigitChecker ? " is-on" : "")}
+                onClick={() => setWrongDigitChecker(!wrongDigitChecker)}
+                aria-label="Toggle wrong digit checker (uses supplied solution)"
+                aria-pressed={wrongDigitChecker}
+                type="button"
               >
                 <span className="switchThumb" />
               </button>

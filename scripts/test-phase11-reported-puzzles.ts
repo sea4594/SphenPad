@@ -7,7 +7,9 @@ import { makeInitialProgress } from "../src/core/scl";
 import { getSudokuPadLitCells } from "../src/sudokupad/fog/fogState";
 import { createAuthoredPuzzleDefinition } from "../src/sudokupad/creator/nativeAuthoring";
 import { computePuzzleConflictCells, computePuzzleConflictMarks, resolvePuzzleCheckerLogic } from "../src/sudokupad/app/conflicts";
-import { checkEnteredAnswers } from "../src/sudokupad/app/answerCheck";
+import { centerAutofillPatches, inferAutofillSymbols, parseAutofillSymbols } from "../src/sudokupad/app/centerAutofill";
+import { applyPatchShared, invertPatch } from "../src/core/undo";
+import { checkEnteredAnswers, computeWrongDigitCells } from "../src/sudokupad/app/answerCheck";
 
 function expect(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -317,3 +319,120 @@ for (const [id, file, regionCount] of [
   }
 }
 console.log("Reported answer/conflict checker regressions passed");
+
+
+// Live checker flags are independent. Previews pass neither flag and must
+// remove inherited error state as well as avoiding new conflict computation.
+{
+  const def = createAuthoredPuzzleDefinition({ id: "preview-checkers", rows: 4, cols: 4, meta: {}, subgrid: {r: 2, c: 2} });
+  const progress = makeInitialProgress(def);
+  progress.cells[0][0].value = "1"; progress.cells[0][1].value = "1";
+  progress.cells[1][2].notes.center.add("1");
+  const solution = "1234341221434321";
+  const wrong = computeWrongDigitCells(progress, solution);
+  expect(wrong.size === 1 && wrong.has("0:1"), "wrong-digit checking must not flag the correct half of a conflict");
+  expect(checkEnteredAnswers(progress, solution) === "incorrect", "button and live wrong checker agree");
+  expect(computeWrongDigitCells(progress, undefined).size === 0 && computeWrongDigitCells(progress, "....").size === 0, "no usable key means no wrong-digit indicators");
+  expect(computeWrongDigitCells(progress, "1...............").size === 0, "partial answer must not mark unspecified digits wrong");
+  const scene = def.scene!;
+  scene.cells[0][0].hasError = true;
+  scene.cells[1][2].candidateErrors = ["1"];
+  const preview = sceneWithPuzzleProgress(scene, progress, def.logic, false);
+  expect(preview.cells.flat().every((cell) => !cell.hasError && !cell.candidateErrors?.length && !cell.pencilmarkErrors?.length), "preview must never display checker errors, including inherited errors");
+  const onlyWrong = sceneWithPuzzleProgress(scene, progress, def.logic, false, wrong);
+  expect(!onlyWrong.cells[0][0].hasError && onlyWrong.cells[0][1].hasError, "wrong checker must work independently of conflict checker");
+  const onlyConflicts = sceneWithPuzzleProgress(scene, progress, def.logic, true);
+  expect(onlyConflicts.cells[0][0].hasError && onlyConflicts.cells[0][1].hasError, "conflict checker must still work independently");
+  const both = sceneWithPuzzleProgress(scene, progress, def.logic, true, wrong);
+  expect(both.cells[0][0].hasError && both.cells[0][1].hasError, "the two checkers must be combined by union");
+  const multi = [{rc: {r: 0, c: 0}, value: "10"}];
+  expect(computeWrongDigitCells(progress, undefined, multi).has("0:0"), "structured creator answer keys support multi-character digits");
+  expect(checkEnteredAnswers(progress, undefined, multi) === "incorrect", "structured answer button uses same key");
+  const gridSource = await readFile(new URL("../src/ui/GridCanvas.tsx", import.meta.url), "utf8");
+  expect(gridSource.includes("!previewMode && (conflictCheckerEnabled ?? theme.conflictChecker)") && gridSource.includes("!previewMode && wrongDigitCheckerEnabled"), "preview must suppress both live checkers");
+  const themeSource = await readFile(new URL("../src/app/theme.tsx", import.meta.url), "utf8");
+  expect(themeSource.includes("wrongDigitChecker: false") && themeSource.includes("parsed.wrongDigitChecker === true") && themeSource.includes("setWrongDigitChecker(next.wrongDigitChecker)"), "wrong checker must default off and sync through existing settings");
+}
+
+// Candidate autofill is a snapshot operation on currently entered big digits.
+// It replaces center notes only and is one undoable action in the page.
+{
+  const def = createAuthoredPuzzleDefinition({ id: "autofill", rows: 4, cols: 4, meta: {}, subgrid: {r: 2, c: 2} });
+  const progress = makeInitialProgress(def);
+  progress.selection = [];
+  progress.cells[0][0].given = "1"; progress.cells[0][0].value = "1";
+  progress.cells[0][2].value = "2";
+  progress.cells[3][1].value = "3";
+  progress.cells[1][1].notes.center.add("4");
+  progress.cells[1][1].notes.corner.add("2");
+  progress.cells[1][1].highlights.push("#ff0000");
+  progress.cells[0][0].notes.center.add("4");
+  const symbols = inferAutofillSymbols(def, progress);
+  expect(symbols?.join("") === "1234", "4x4 alphabet");
+  const patches = centerAutofillPatches(def, progress, symbols);
+  expect(patches.every((patch) => patch.path[0] === "cells" && patch.path[3] === "notes" && patch.path[4] === "center"), "autofill only edits center notes");
+  const filled = patches.reduce((state, patch) => applyPatchShared(state, patch), progress);
+  expect([...filled.cells[0][1].notes.center].join("") === "4", "row/column/box exclusions");
+  expect([...filled.cells[1][1].notes.center].join("") === "24", "existing notes are replaced by all eligible values");
+  expect(filled.cells[1][1].notes.corner.has("2") && filled.cells[1][1].highlights[0] === "#ff0000", "other notes and highlights remain unchanged");
+  expect(filled.cells[0][0] === progress.cells[0][0] && filled.cells[0][2] === progress.cells[0][2], "never modify givens or filled cells");
+  expect(centerAutofillPatches(def, filled, symbols).length === 0, "idempotent fill must not add undo history");
+  const undone = [...patches].reverse().reduce((state, patch) => applyPatchShared(state, invertPatch(patch)), filled);
+  expect([...undone.cells[1][1].notes.center].join("") === "4" && undone.cells[0][1].notes.center.size === 0, "undo restores original notes");
+  const redone = patches.reduce((state, patch) => applyPatchShared(state, patch), undone);
+  expect([...redone.cells[1][1].notes.center].join("") === "24", "redo restores all autofilled marks");
+  // Selection restricts destinations only: outside digits still constrain the
+  // selected cells, and outside notes, even incorrect ones, are untouched.
+  progress.cells[2][2].notes.center.add("1");
+  const selected = {...progress, selection: [{r:1,c:1},{r:0,c:1},{r:0,c:0},{r:0,c:2},{r:1,c:1}]};
+  const selectedPatches = centerAutofillPatches(def, selected, symbols);
+  expect(selectedPatches.length === 2, "fill each selected empty cell once and skip selected digits/givens");
+  const selectedFilled = selectedPatches.reduce((state, patch) => applyPatchShared(state, patch), selected);
+  expect([...selectedFilled.cells[0][1].notes.center].join("") === "4" && [...selectedFilled.cells[1][1].notes.center].join("") === "24", "selected notes are replaced using digits from the entire grid");
+  expect(selectedFilled.cells[2][2] === selected.cells[2][2] && selectedFilled.selection === selected.selection, "unselected notes and selection are preserved");
+  expect(centerAutofillPatches(def, {...progress, selection:[{r:0,c:0},{r:0,c:2}]}, symbols).length === 0, "selection with no eligible cells must not fall back to whole-grid fill");
+  const blocked = makeInitialProgress(def);
+  blocked.selection = [{r:0,c:0}];
+  blocked.cells[0][0].notes.center.add("4");
+  blocked.cells[0][1].value = "1"; blocked.cells[0][2].value = "2"; blocked.cells[0][3].value = "3"; blocked.cells[1][0].value = "4";
+  const cleared = centerAutofillPatches(def, blocked, symbols);
+  expect(cleared.length === 1 && (cleared[0].next as Set<string>).size === 0, "replace stale notes even when no candidates remain");
+  const pageSource = await readFile(new URL("../src/ui/PuzzlePage.tsx", import.meta.url), "utf8");
+  expect(pageSource.includes('holdMs={500}><IconToolCenter /></SolverTapButton>') && pageSource.includes('onHold={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? autofillCenterNotes : undefined}') && !pageSource.includes('IconAutofillCenter'), "hold existing center tool to autofill; no extra button or selective erase interference");
+  expect(pageSource.includes('applyPatches(centerAutofillPatches(current.def, current.progress, symbols));'), "all autofill patches go through one history-recording action");
+  const noRegions = {...def, logic: {regions: []}};
+  const markAt = (puzzle: typeof def, r: number, c: number) => centerAutofillPatches(puzzle, progress, symbols).find((patch) => patch.path[1] === r && patch.path[2] === c)?.next as Set<string> | undefined;
+  expect(markAt(noRegions, 1, 1)?.has("1"), "undefined regions must not invent box exclusions");
+  const outlined = {...def, logic: {regions: [Array.from({length:16}, (_, i) => ({r: Math.floor(i/4), c: i%4}))]}};
+  expect(markAt(outlined, 1, 1)?.has("1"), "whole-board outline is not an exclusion group");
+  const irregular = {...def, logic: {regions: [[{r:0,c:0},{r:2,c:2}]]}};
+  expect(!markAt(irregular, 2, 2)?.has("1"), "irregular authored regions exclude digits");
+  const rowsDisabled = {...def, logic: {solution: "3234141221434321", regions: []}};
+  expect(markAt(rowsDisabled, 0, 1)?.has("2"), "a duplicate solution row disables every row, including autofill");
+  const knight = {...def, logic: {sudokuRules:false, antiKnight:true}};
+  expect(!markAt(knight, 1, 2)?.has("1"), "anti-knight constraints exclude candidates independently of rows/columns");
+  const king = {...def, logic: {sudokuRules:false, antiKing:true}};
+  expect(!markAt(king, 1, 1)?.has("1"), "anti-king constraints exclude candidates");
+  const exterior = {...def, logic: {rowColCells: [{r:0,c:0},{r:0,c:1}]} };
+  expect(!markAt(exterior, 1, 1), "explicit notes-cell domains are excluded");
+  const groups = {...def, logic: {rowColAreas: [[{r:0,c:0},{r:0,c:1}]]}};
+  expect(!markAt(groups, 1, 1), "explicit separate grid areas do not fill notes cells");
+  const noRows = {...def, logic: {sudokuRules:false, regions:[]}};
+  expect(markAt(noRows, 1, 1)?.size === 4, "disabled uniqueness rules must not eliminate candidates");
+  expect(parseAutofillSymbols("0-9")?.length === 10 && parseAutofillSymbols("A-D")?.join("") === "ABCD" && parseAutofillSymbols("1, 3, 10")?.join(",") === "1,3,10", "custom alphabet parsing");
+  const wide = createAuthoredPuzzleDefinition({id:"wide",rows:3,cols:4,meta:{},digitRange:{min:3,max:12}});
+  expect(inferAutofillSymbols(wide,makeInitialProgress(wide))?.join(",") === "3,4,5,6,7,8,9,10,11,12", "custom creator digit range");
+  const variant = {...def, logic:{sudokuRules:false, constraints:[{id:"odd",type:"odd",cells:[{r:1,c:0}]},{id:"pair",type:"difference",difference:1,cells:[{r:0,c:0},{r:0,c:1}]}]}};
+  expect([...markAt(variant,1,0)!].join("") === "13" && [...markAt(variant,0,1)!].join("") === "2", "structured creator parity and pair constraints");
+  const fog = {...def, scene:{...def.scene!, fog:{initialLightCells:[[0,0],[0,1]] as [number,number][],triggerLinks:[],triggerEffects:[]}}};
+  // Prevent the hidden authored given from acting as a player lamp.
+  const fogProgress = makeInitialProgress(fog);
+  fogProgress.selection = [];
+  fogProgress.cells[0][2].given = "2";
+  fogProgress.cells[0][2].value = undefined;
+  fogProgress.cells[0][0].given = "1";
+  const fogPatches = centerAutofillPatches(fog, fogProgress, symbols);
+  expect(fogPatches.length === 1 && fogPatches[0].path[1] === 0 && fogPatches[0].path[2] === 1, "autofill must not edit fog-covered cells");
+  expect((fogPatches[0].next as Set<string>).has("2") && !(fogPatches[0].next as Set<string>).has("1"), "hidden givens must not exclude marks; visible givens must");
+}
+console.log("Preview isolation, wrong digit checker and center pencilmark autofill regressions passed");

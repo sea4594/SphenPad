@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { CellRC, PuzzleDefinition, PuzzleProgress } from "../core/model";
 import { useTheme } from "../app/theme";
+import { computeWrongDigitCells } from "../sudokupad/app/answerCheck";
 import { resolvePuzzleCheckerLogic } from "../sudokupad/app/conflicts";
 import { sceneWithPuzzleProgress } from "../sudokupad/app/progressScene";
 import { sphenPadSudokuPadAssetResolver } from "../sudokupad/app/network";
@@ -65,6 +66,7 @@ export interface GridCanvasProps {
   requestedHeight?: number;
   scalePuzzleStrokes?: boolean;
   conflictCheckerEnabled?: boolean;
+  wrongDigitCheckerEnabled?: boolean;
   additionalConflictCells?: CellRC[];
   hideAuthoredEntries?: boolean;
   creatorPathDrawing?: boolean;
@@ -94,7 +96,7 @@ export interface GridCanvasProps {
  * Every puzzle renders through the native SudokuPad-compatible SVG scene.
  */
 export function GridCanvas(props: GridCanvasProps) {
-  const { def, progress, interactive = true, previewMode = false, strictScale = false, requestedHeight, scalePuzzleStrokes = false, conflictCheckerEnabled, additionalConflictCells = EMPTY_CONFLICT_CELLS, hideAuthoredEntries = false, selectedCreatorObjectIds = EMPTY_CREATOR_OBJECT_IDS } = props;
+  const { def, progress, interactive = true, previewMode = false, strictScale = false, requestedHeight, scalePuzzleStrokes = false, conflictCheckerEnabled, wrongDigitCheckerEnabled = false, additionalConflictCells = EMPTY_CONFLICT_CELLS, hideAuthoredEntries = false, selectedCreatorObjectIds = EMPTY_CREATOR_OBJECT_IDS } = props;
   const interactionProgress = useMemo(() => previewMode ? { ...progress, selection: [], multiSelect: false } : progress, [previewMode, progress]);
   const { cells: sceneCells, lines: sceneLines, lineCenterMarks: sceneCenterMarks, lineEdgeMarks: sceneEdgeMarks, status: sceneStatus } = progress;
   // Scene rendering ignores timer/selection/tool/pause state. Keeping this
@@ -112,6 +114,11 @@ export function GridCanvas(props: GridCanvasProps) {
   const explicitRender = def.sourceContext?.urlSettings.render ?? {};
   const noRowCol = def.scene?.metadata.norowcol ?? def.scene?.unknown?.norowcol;
   const solutionOverride = def.meta.solutionOverride;
+  // Previews must never be affected by either checker, even when an explicit
+  // checker override is supplied. Keep effective flags stable across settings changes.
+  const checkerEnabled = !previewMode && (conflictCheckerEnabled ?? theme.conflictChecker);
+  const wrongCheckerEnabled = !previewMode && wrongDigitCheckerEnabled;
+  const answerEntries = solutionOverride === undefined ? def.logic?.creatorSolutionEntries : undefined;
   const checkerLogic = useMemo(() => resolvePuzzleCheckerLogic(def.logic, solutionOverride, noRowCol), [def.logic, solutionOverride, noRowCol]);
   const scene = useMemo(() => {
     if (!def.scene) return null;
@@ -127,8 +134,8 @@ export function GridCanvas(props: GridCanvasProps) {
         }))),
       }
       : def.scene;
-    const checkerEnabled = conflictCheckerEnabled ?? theme.conflictChecker;
-    const withProgress = sceneWithPuzzleProgress(authoredScene, sceneProgress, checkerLogic, checkerEnabled);
+    const wrongDigits = wrongCheckerEnabled ? computeWrongDigitCells(sceneProgress, checkerLogic?.solution, answerEntries) : undefined;
+    const withProgress = sceneWithPuzzleProgress(authoredScene, sceneProgress, checkerLogic, checkerEnabled, wrongDigits);
     const extraConflicts = checkerEnabled ? new Set(additionalConflictCells.map((cell) => `${cell.r}:${cell.c}`)) : new Set<string>();
     const cells = extraConflicts.size
       ? withProgress.cells.map((row, r) => row.map((cell, c) => extraConflicts.has(`${r}:${c}`) ? { ...cell, hasError: true } : cell))
@@ -146,7 +153,7 @@ export function GridCanvas(props: GridCanvasProps) {
         labelRowsCols: explicitRender.labelRowsCols ?? theme.labelRowsCols,
       },
     };
-  }, [def.scene, checkerLogic, sceneProgress, hideAuthoredEntries, conflictCheckerEnabled, additionalConflictCells, explicitRender.outlineDigits, explicitRender.compactMarks, explicitRender.labelRowsCols, theme.outlineDigits, theme.compactMarks, theme.labelRowsCols, theme.conflictChecker]);
+  }, [def.scene, checkerLogic, sceneProgress, hideAuthoredEntries, checkerEnabled, wrongCheckerEnabled, answerEntries, additionalConflictCells, explicitRender.outlineDigits, explicitRender.compactMarks, explicitRender.labelRowsCols, theme.outlineDigits, theme.compactMarks, theme.labelRowsCols]);
 
   useEffect(() => {
     if (!svg || previewMode) return;

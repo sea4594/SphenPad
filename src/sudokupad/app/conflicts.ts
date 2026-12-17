@@ -17,7 +17,7 @@ function inBounds(cell: PuzzleLogicCell, rows: number, cols: number): boolean {
  * disjoint, square Sudoku grid. Partial/special regions are not sufficient proof.
  * Explicit row/column domains (when present) take precedence.
  */
-function checkerDomain(logic: PuzzleLogic | undefined, rows: number, cols: number): Set<string> | undefined {
+export function checkerDomain(logic: PuzzleLogic | undefined, rows: number, cols: number): Set<string> | undefined {
   if (logic?.rowColCells?.length) return new Set(logic.rowColCells.filter((cell) => inBounds(cell, rows, cols)).map(cellKey));
   const square = (cells: Set<string>): Set<string> | undefined => {
     const side = Math.sqrt(cells.size);
@@ -68,7 +68,7 @@ export function resolvePuzzleCheckerLogic(logic: PuzzleLogic | undefined, soluti
   return { ...logic, sudokuRules, solution };
 }
 
-type ConflictPlan = { groups: string[][]; byCell: Map<string, string[][]> };
+type ConflictPlan = { groups: string[][]; byCell: Map<string, string[][]>; regionGroups: Set<string[]>; domain?: Set<string> };
 const emptyLogic: PuzzleLogic = {};
 // Definitions are immutable; reuse the group plan between edits and between
 // digit and pencilmark checks. Weak keys allow unloaded puzzles to be collected.
@@ -121,7 +121,9 @@ function conflictPlan(logic: PuzzleLogic | undefined, rows: number, cols: number
   };
   // Never expose which individual group permits duplicates: disable the entire
   // category if the supplied solution contradicts any of its groups.
-  const groups = Object.values(categories).flatMap((category) => category.some(hasDuplicate) ? [] : category.map((cells) => cells.map(cellKey)));
+  const activeGroups = (category: PuzzleLogicCell[][]) => category.some(hasDuplicate) ? [] : category.map((cells) => cells.map(cellKey));
+  const regionGroups = [...activeGroups(categories.regions), ...activeGroups(categories.custom)];
+  const groups = [...activeGroups(categories.rows), ...activeGroups(categories.columns), ...regionGroups];
   // Explicit anti-king/knight rules remain independent of inferred uniqueness.
   const addPair = (a: PuzzleLogicCell, b: PuzzleLogicCell) => {
     if (allowed(a) && allowed(b)) groups.push([cellKey(a), cellKey(b)]);
@@ -136,7 +138,7 @@ function conflictPlan(logic: PuzzleLogic | undefined, rows: number, cols: number
     memberships.push(group);
     byCell.set(cell, memberships);
   }
-  const plan = { groups, byCell };
+  const plan = { groups, byCell, regionGroups: new Set(regionGroups), domain };
   plans.set(dimensions, plan);
   return plan;
 }
@@ -211,4 +213,47 @@ export function computePuzzleConflictMarks(
     }
   }
   return errors;
+}
+
+/** One-pass candidate enumeration using the same active uniqueness groups as
+ * digit and pencilmark conflicts. A visibility mask excludes hidden givens and
+ * partially hidden irregular groups, not just hidden target cells. */
+export function computePuzzleCandidates(
+  progress: PuzzleProgress, logic: PuzzleLogic | undefined, rows: number, cols: number,
+  symbols: readonly string[], visible?: ReadonlySet<string>,
+): Map<string, Set<string>> {
+  const plan = conflictPlan(logic, rows, cols);
+  const values = new Map<string, string>();
+  for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) {
+    const key = `${r}:${c}`, cell = progress.cells[r]?.[c];
+    // On a revealed cell the authored given is what is displayed; never use
+    // a hidden given or a stale value over a visible given to exclude notes.
+    const value = symbol(cell?.given) ?? symbol(cell?.value);
+    if (value && (!visible || visible.has(key))) values.set(key, value);
+  }
+  const explicitAreas = logic?.rowColAreas?.length ? new Set([
+    ...logic.rowColAreas.flat().filter((cell) => inBounds(cell, rows, cols)).map(cellKey),
+    ...(logic.regions ?? []).flat().filter((cell) => inBounds(cell, rows, cols)).map(cellKey),
+  ]) : undefined;
+  const domain = plan.domain ?? explicitAreas;
+  const result = new Map<string, Set<string>>();
+  // Build the forbidden symbol sets once, rather than scan all groups for
+  // every digit in every empty cell. No candidate participates as a value.
+  const forbidden = new Map<string, Set<string>>();
+  for (const group of plan.groups) {
+    if (visible && plan.regionGroups.has(group) && !group.every((key) => visible.has(key))) continue;
+    const used = group.flatMap((key) => { const value = values.get(key); return value ? [value] : []; });
+    for (const key of group) {
+      if (values.has(key)) continue;
+      const blocked = forbidden.get(key) ?? new Set<string>();
+      for (const value of used) blocked.add(value);
+      forbidden.set(key, blocked);
+    }
+  }
+  for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) {
+    const cell = progress.cells[r]?.[c], key = `${r}:${c}`;
+    if (!cell || symbol(cell.value) || symbol(cell.given) || (domain && !domain.has(key)) || (visible && !visible.has(key))) continue;
+    result.set(key, new Set(symbols.filter((value) => !forbidden.get(key)?.has(value))));
+  }
+  return result;
 }

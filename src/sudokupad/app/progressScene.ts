@@ -311,17 +311,19 @@ function parseSudorkle(value: unknown): Array<{ row: number; col: number; backgr
  * Merge SphenPad's mutable player state into a JSON-safe authored SudokuPad scene.
  * The authored scene is never mutated.
  */
-export function sceneWithPuzzleProgress(scene: SudokuPadScene, progress: PuzzleProgress, logic?: PuzzleLogic, conflictChecker = true): SudokuPadScene {
+export function sceneWithPuzzleProgress(scene: SudokuPadScene, progress: PuzzleProgress, logic?: PuzzleLogic, conflictChecker = true, wrongDigits?: ReadonlySet<string>): SudokuPadScene {
   const conflictCells = computePuzzleConflictCells(progress, logic, scene.rows, scene.cols, conflictChecker);
   const conflictMarks = computePuzzleConflictMarks(progress, logic, scene.rows, scene.cols, conflictChecker);
   const cells = scene.cells.map((row, r) => row.map((sourceCell, c) => {
     const progressCell = progress.cells?.[r]?.[c];
-    if (!progressCell) return { ...sourceCell };
+    if (!progressCell) return { ...sourceCell, hasError: false, candidateErrors: undefined, pencilmarkErrors: undefined };
     const colours = [...(progressCell.highlights ?? [])];
     if (!colours.length && progressCell.color) colours.push(progressCell.color);
     return {
       ...sourceCell,
-      hasError: conflictCells.has(`${r}:${c}`),
+      hasError: conflictCells.has(`${r}:${c}`) || (wrongDigits?.has(`${r}:${c}`) ?? false),
+      candidateErrors: undefined,
+      pencilmarkErrors: undefined,
       // Preserve the mutable player value even on authored-given cells. Stock
       // deep fog allows a hidden given to accept a normal value; that value is
       // what lights the cell when it matches the hidden given. Outside fog the

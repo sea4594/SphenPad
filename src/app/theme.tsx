@@ -15,6 +15,7 @@ type ThemeContextValue = {
   compactMarks: boolean;
   labelRowsCols: boolean;
   conflictChecker: boolean;
+  wrongDigitChecker: boolean;
   selectionColor: SelectionColor;
   selectionOutlineThickness: SelectionOutlineThickness;
   highlightTransparency: number;
@@ -27,6 +28,7 @@ type ThemeContextValue = {
   setCompactMarks: (compactMarks: boolean) => void;
   setLabelRowsCols: (labelRowsCols: boolean) => void;
   setConflictChecker: (conflictChecker: boolean) => void;
+  setWrongDigitChecker: (enabled: boolean) => void;
   setSelectionColor: (selectionColor: SelectionColor) => void;
   setSelectionOutlineThickness: (selectionOutlineThickness: SelectionOutlineThickness) => void;
   setHighlightTransparency: (highlightTransparency: number) => void;
@@ -62,6 +64,7 @@ function readInitialTheme(): {
   compactMarks: boolean;
   labelRowsCols: boolean;
   conflictChecker: boolean;
+  wrongDigitChecker: boolean;
   selectionColor: SelectionColor;
   selectionOutlineThickness: SelectionOutlineThickness;
   highlightTransparency: number;
@@ -78,6 +81,7 @@ function readInitialTheme(): {
         compactMarks: false,
         labelRowsCols: false,
         conflictChecker: true,
+        wrongDigitChecker: false,
         selectionColor: "blue",
         selectionOutlineThickness: "medium",
         highlightTransparency: 0,
@@ -92,6 +96,7 @@ function readInitialTheme(): {
       compactMarks?: boolean;
       labelRowsCols?: boolean;
       conflictChecker?: boolean;
+      wrongDigitChecker?: boolean;
       selectionColor?: SelectionColor;
       selectionOutlineThickness?: SelectionOutlineThickness | "normal" | "extra";
       selectionOutlineThicknessVersion?: number;
@@ -109,6 +114,7 @@ function readInitialTheme(): {
     const compactMarks = typeof parsed.compactMarks === "boolean" ? parsed.compactMarks : false;
     const labelRowsCols = typeof parsed.labelRowsCols === "boolean" ? parsed.labelRowsCols : false;
     const conflictChecker = typeof parsed.conflictChecker === "boolean" ? parsed.conflictChecker : true;
+    const wrongDigitChecker = parsed.wrongDigitChecker === true;
     const selectionColor: SelectionColor = ["blue", "green", "yellow", "orange", "red", "purple", "pink"].includes(parsed.selectionColor ?? "")
       ? (parsed.selectionColor as SelectionColor)
       : "blue";
@@ -116,7 +122,7 @@ function readInitialTheme(): {
     const highlightTransparency = typeof parsed.highlightTransparency === "number" && Number.isFinite(parsed.highlightTransparency)
       ? Math.max(0, Math.min(100, Math.round(parsed.highlightTransparency)))
       : 0;
-    return { mode: normalizedTheme.mode, color: normalizedTheme.color, hideTimer, whiteBackground, outlineDigits, compactMarks, labelRowsCols, conflictChecker, selectionColor, selectionOutlineThickness, highlightTransparency };
+    return { mode: normalizedTheme.mode, color: normalizedTheme.color, hideTimer, whiteBackground, outlineDigits, compactMarks, labelRowsCols, conflictChecker, wrongDigitChecker, selectionColor, selectionOutlineThickness, highlightTransparency };
   } catch {
     return {
       mode: "light",
@@ -127,6 +133,7 @@ function readInitialTheme(): {
       compactMarks: false,
       labelRowsCols: false,
       conflictChecker: true,
+      wrongDigitChecker: false,
       selectionColor: "blue",
       selectionOutlineThickness: "medium",
       highlightTransparency: 0,
@@ -144,6 +151,7 @@ export function ThemeProvider(props: { children: ReactNode }) {
   const [compactMarks, setCompactMarks] = useState<boolean>(initialTheme.compactMarks);
   const [labelRowsCols, setLabelRowsCols] = useState<boolean>(initialTheme.labelRowsCols);
   const [conflictChecker, setConflictChecker] = useState<boolean>(initialTheme.conflictChecker);
+  const [wrongDigitChecker, setWrongDigitChecker] = useState<boolean>(initialTheme.wrongDigitChecker);
   const [selectionColor, setSelectionColor] = useState<SelectionColor>(initialTheme.selectionColor);
   const [selectionOutlineThickness, setSelectionOutlineThickness] = useState<SelectionOutlineThickness>(initialTheme.selectionOutlineThickness);
   const [highlightTransparency, setHighlightTransparencyState] = useState<number>(initialTheme.highlightTransparency);
@@ -173,6 +181,7 @@ export function ThemeProvider(props: { children: ReactNode }) {
       setCompactMarks(next.compactMarks);
       setLabelRowsCols(next.labelRowsCols);
       setConflictChecker(next.conflictChecker);
+      setWrongDigitChecker(next.wrongDigitChecker);
       setSelectionColor(next.selectionColor);
       setSelectionOutlineThickness(next.selectionOutlineThickness);
       setHighlightTransparencyState(next.highlightTransparency);
@@ -199,8 +208,8 @@ export function ThemeProvider(props: { children: ReactNode }) {
     document.documentElement.style.backgroundColor = bg;
     document.body.style.backgroundColor = bg;
 
-    setSyncedLocalStorageItem(STORAGE_KEY, JSON.stringify({ mode, color, hideTimer, whiteBackground, outlineDigits, compactMarks, labelRowsCols, conflictChecker, selectionColor, selectionOutlineThickness, selectionOutlineThicknessVersion: 2, highlightTransparency }));
-  }, [mode, color, hideTimer, whiteBackground, outlineDigits, compactMarks, labelRowsCols, conflictChecker, selectionColor, selectionOutlineThickness, highlightTransparency]);
+    setSyncedLocalStorageItem(STORAGE_KEY, JSON.stringify({ mode, color, hideTimer, whiteBackground, outlineDigits, compactMarks, labelRowsCols, conflictChecker, wrongDigitChecker, selectionColor, selectionOutlineThickness, selectionOutlineThicknessVersion: 2, highlightTransparency }));
+  }, [mode, color, hideTimer, whiteBackground, outlineDigits, compactMarks, labelRowsCols, conflictChecker, wrongDigitChecker, selectionColor, selectionOutlineThickness, highlightTransparency]);
 
   const setHighlightTransparency = useCallback((value: number) => {
     setHighlightTransparencyState(Math.max(0, Math.min(100, Math.round(value))));
@@ -216,6 +225,7 @@ export function ThemeProvider(props: { children: ReactNode }) {
       compactMarks,
       labelRowsCols,
       conflictChecker,
+      wrongDigitChecker,
       selectionColor,
       selectionOutlineThickness,
       highlightTransparency,
@@ -228,11 +238,12 @@ export function ThemeProvider(props: { children: ReactNode }) {
       setCompactMarks,
       setLabelRowsCols,
       setConflictChecker,
+      setWrongDigitChecker,
       setSelectionColor,
       setSelectionOutlineThickness,
       setHighlightTransparency,
     }),
-    [mode, color, hideTimer, whiteBackground, outlineDigits, compactMarks, labelRowsCols, conflictChecker, selectionColor, selectionOutlineThickness, highlightTransparency, setMode, setColor, setHighlightTransparency],
+    [mode, color, hideTimer, whiteBackground, outlineDigits, compactMarks, labelRowsCols, conflictChecker, wrongDigitChecker, selectionColor, selectionOutlineThickness, highlightTransparency, setMode, setColor, setHighlightTransparency],
   );
   return <ThemeContext.Provider value={value}>{props.children}</ThemeContext.Provider>;
 }

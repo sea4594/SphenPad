@@ -4,7 +4,7 @@ import { CELL_COLOR_VALUES } from "./constants";
 import type { SvgRenderer } from "./SvgRenderer";
 
 function displayZeroIsTen(value: string, zeroIsTen: boolean): string {
-  return zeroIsTen ? value.replace("0", "10") : value;
+  return zeroIsTen && value === "0" ? "10" : value;
 }
 
 /** Exact stock FeatureCompactMarks candidate range compaction. */
@@ -82,7 +82,8 @@ export function renderSceneCells(
     if (candidates.length > 0) {
       const elem = renderer.renderText({ target: "cell-candidates", className: "cell-candidate", center, width: 1, height: 1, text: "" });
       const renderedCandidates = settings?.compactMarks ? compactCandidateRanges(candidates.map(String)) : candidates.map(String);
-      renderedCandidates.slice(0, 9).forEach((candidate) => {
+      const multiDigit = candidates.some((candidate) => String(candidate).length > 1);
+      renderedCandidates.forEach((candidate, index) => {
         const tspan = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
         tspan.dataset.val = String(candidate);
         if ((cell.givenCentremarks ?? []).includes(String(candidate))) tspan.classList.add("given");
@@ -91,10 +92,21 @@ export function renderSceneCells(
           ? (cell.candidateErrors ?? []).some((error) => Number(error) >= Number(rangeMatch[1]) && Number(error) <= Number(rangeMatch[2]))
           : (cell.candidateErrors ?? []).includes(String(candidate));
         if (candidateHasError) tspan.classList.add("mark-error");
-        tspan.textContent = displayZeroIsTen(String(candidate), zeroIsTen);
+        tspan.textContent = (multiDigit && index > 0 ? " " : "") + displayZeroIsTen(String(candidate), zeroIsTen);
         elem.appendChild(tspan);
       });
-      elem.dataset.count = String(elem.textContent?.length ?? 0);
+      const count = elem.textContent?.length ?? 0;
+      elem.dataset.count = String(count);
+      if (count > 10 || multiDigit) {
+        // Extended alphabets must not silently lose candidates or overflow the cell.
+        const width = 56;
+        let measured = 0;
+        try { measured = elem.getComputedTextLength?.() ?? 0; } catch { /* Detached SVG in a test or preview. */ }
+        if (measured > width) {
+          elem.setAttribute("textLength", String(width));
+          elem.setAttribute("lengthAdjust", "spacingAndGlyphs");
+        }
+      }
     }
 
     pencilmarks.slice(0, 10).forEach((mark, index) => {
