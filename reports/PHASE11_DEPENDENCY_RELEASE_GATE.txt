@@ -1,4 +1,4 @@
-Phase 11 dependency-backed release gate — 2026-12-17T21:30:28Z
+Phase 11 dependency-backed release gate — 2026-12-17T22:53:33Z
 Node: v20.20.2
 npm: 10.8.2
 
@@ -40,7 +40,7 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
   314:6  warning  React Hook useLayoutEffect has a missing dependency: 'updateSolverLinePreview'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
 /Users/sea/Desktop/SphenPad/src/ui/CtCArchivePage.tsx
-  651:6  warning  React Hook useEffect has a missing dependency: 'refreshRows'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  653:6  warning  React Hook useEffect has a missing dependency: 'refreshRows'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
 /Users/sea/Desktop/SphenPad/src/ui/PopupMenuButton.tsx
    97:6  warning  React Hook useEffect has a missing dependency: 'positionMenu'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
@@ -68,14 +68,14 @@ transforming...
 ✓ 196 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                                2.05 kB │ gzip:   0.89 kB
+dist/index.html                                2.05 kB │ gzip:   0.88 kB
 dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
 dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
 dist/assets/index-Bks0kLu0.css               100.73 kB │ gzip:  17.18 kB
-dist/assets/persistence-BC_JA3a0.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-C5GEJEFj.js      6.16 kB │ gzip:   2.20 kB
-dist/assets/PuzzleEditorPage-CTuc0cqs.js     173.54 kB │ gzip:  49.86 kB
-dist/assets/index-Da2iROYW.js              1,247.72 kB │ gzip: 382.05 kB
+dist/assets/persistence-DvYcGGa4.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-CKZegsQK.js      6.16 kB │ gzip:   2.20 kB
+dist/assets/PuzzleEditorPage-BcpIBctP.js     173.54 kB │ gzip:  49.86 kB
+dist/assets/index-oNwxtgmr.js              1,249.61 kB │ gzip: 382.60 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
@@ -239,6 +239,6 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > node scripts/write-phase11-release-hashes.mjs
 
 Phase 11 release hash manifest: PASS (10812 production inputs, 28 creator tests, 10655 built files)
-releaseContentSha256=f5b93cb3c6b12742a38313f45abf3cbe19542c69e041e63afa262e4a8fd0b864
+releaseContentSha256=68d7027c566c953f19eca27bbe3df7ca68ec4b4c5cd1d4e3fb04e94330e6fbe5
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

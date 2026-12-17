@@ -5,6 +5,16 @@ import { fetchSudokuPadPuzzlePayload, type SudokuPadFetchOptions } from "./remot
 
 const KNOWN_HOSTS = new Set(["sudokupad.app", "app.crackingthecryptic.com"]);
 
+/** Read settings from an associated, explicit SudokuPad link without fetching it. */
+export function readSudokuPadUrlSettings(input: string | undefined) {
+  if (!input) return undefined;
+  try {
+    const url = new URL(input.trim());
+    if (!/^https?:$/.test(url.protocol) || !KNOWN_HOSTS.has(url.hostname.toLowerCase())) return undefined;
+    return parseSudokuPadUrlSettings(url);
+  } catch { return undefined; }
+}
+
 function sourceIdFromUrl(url: URL): string {
   const path = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
   const queryId = url.searchParams.get("load") ?? url.searchParams.get("puzzle") ?? "";

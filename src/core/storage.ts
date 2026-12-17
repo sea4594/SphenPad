@@ -9,7 +9,7 @@ import { cloneCreatorProjectForDuplicate, compareCreatorProjectStorageRows, norm
 import { normalizeCreatorProjectHistory, type CreatorProjectHistoryState } from "../sudokupad/creator/history";
 import { definitionForPersistence } from "../sudokupad/migration/puzzleDefinition";
 import { rebaseCreatorSolveState } from "../sudokupad/creator/playtest";
-import { rehydrateImportedSudokuPadDefinition } from "../sudokupad/app/coreAdapter";
+import { needsArchivePresentationRecovery, rehydrateImportedSudokuPadDefinition, sudokuPadImportContextKey } from "../sudokupad/app/coreAdapter";
 
 export type PuzzleFolder = {
   id: string;
@@ -41,7 +41,7 @@ let creatorProjectsListCache: CreatorProjectStorageRow[] | null = null;
 // Imported SudokuPad scenes are expensive derived data. Keep the hydrated
 // definition in memory so opening a puzzle already shown in a menu does not
 // decode/compile its source payload a second time.
-const hydratedDefinitionCache = new Map<string, { sourcePayload?: string; importRevision?: number; def: PuzzleDefinition }>();
+const hydratedDefinitionCache = new Map<string, { sourcePayload?: string; importRevision?: number; contextKey: string; def: PuzzleDefinition }>();
 const pendingPuzzleWrites = new Map<string, PersistedPuzzle>();
 const puzzleWriteTails = new Map<string, Promise<void>>();
 
@@ -58,16 +58,16 @@ function forPersistence(data: PersistedPuzzle): PersistedPuzzle {
 }
 
 function cacheHydratedDefinition(def: PuzzleDefinition) {
-  if (!def.scene || !def.logic) return;
+  if (!def.scene || !def.logic || needsArchivePresentationRecovery(def)) return;
   const key = def.id || def.sourceId;
   if (!key) return;
-  hydratedDefinitionCache.set(key, { sourcePayload: def.sourcePayload, importRevision: def.importRevision, def });
+  hydratedDefinitionCache.set(key, { sourcePayload: def.sourcePayload, importRevision: def.importRevision, contextKey: sudokuPadImportContextKey(def), def });
 }
 
 async function hydratePersistedPuzzle(data: PersistedPuzzle): Promise<PersistedPuzzle> {
   const key = data.def.id || data.def.sourceId;
   const cached = key ? hydratedDefinitionCache.get(key) : undefined;
-  if (cached && cached.sourcePayload === data.def.sourcePayload && cached.importRevision === data.def.importRevision) {
+  if (cached && cached.sourcePayload === data.def.sourcePayload && cached.importRevision === data.def.importRevision && cached.contextKey === sudokuPadImportContextKey(data.def)) {
     return { ...data, def: cached.def };
   }
   try {
@@ -877,6 +877,9 @@ export async function applyRemoteStorageChanges(changes: {
       const sameDefinition = Boolean(cached
         && cached.def.id === stored.data.def.id
         && cached.def.sourcePayload === stored.data.def.sourcePayload
+        && cached.def.importRevision === stored.data.def.importRevision
+        && !needsArchivePresentationRecovery(cached.def)
+        && sudokuPadImportContextKey(cached.def) === sudokuPadImportContextKey(stored.data.def)
         && cached.def.meta.creatorPuzzle === stored.data.def.meta.creatorPuzzle);
       const hydrated = sameDefinition && cached
         ? { ...stored.data, def: cached.def }

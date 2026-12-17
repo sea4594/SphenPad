@@ -3,7 +3,7 @@ import { compressPuzzleBase64 } from "../codecs/base64Puzzle";
 import { addSudokuPadDiagnostic, createSudokuPadCompatibilityReport } from "../diagnostics/warnings";
 import { normalizeSudokuPadSourcePuzzle } from "../normalize/normalizePuzzle";
 import type { SudokuPadImportContext, SudokuPadImportResult } from "../types/import";
-import type { ResolvedSudokuPadInput } from "../types/formats";
+import type { ResolvedSudokuPadInput, SudokuPadUrlSettings } from "../types/formats";
 import { SUDOKUPAD_COMPAT_TARGET_VERSION } from "../version";
 import { parseResolvedSudokuPadPayload } from "./puzzleData";
 import { resolveSudokuPadInput, type ResolveSudokuPadInputOptions } from "./resolveInput";
@@ -13,6 +13,8 @@ import { getSudokuPadPuzzleFont, getSudokuPadPuzzleFontIdFromLegacyIndex } from 
 
 export interface LoadSudokuPadPuzzleOptions extends ResolveSudokuPadInputOptions {
   packIndex?: number;
+  /** Stored URL context, when refreshing an existing puzzle by its stable source ID. */
+  urlSettings?: SudokuPadUrlSettings;
 }
 
 async function parseResolvedRecursively(
@@ -85,6 +87,7 @@ async function parseResolvedRecursively(
 /** Complete Phase-4 input entry point for stock SudokuPad formats. */
 export async function loadSudokuPadPuzzle(input: string, options: LoadSudokuPadPuzzleOptions = {}): Promise<SudokuPadImportResult> {
   const resolved = await resolveSudokuPadInput(input, options);
+  if (options.urlSettings) resolved.urlSettings = options.urlSettings;
   if (!resolved.payload) throw new Error("SudokuPad input could not be resolved");
   return parseResolvedRecursively(resolved, resolved.payload, options);
 }

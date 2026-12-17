@@ -2,7 +2,8 @@ import { normalizePuzzleKey } from "../../core/id";
 import type { PuzzleDefinition, PuzzleMeta } from "../../core/model";
 import { emptySudokuPadUrlSettings } from "../loader/urlSettings";
 import { loadResolvedSudokuPadPayload, loadSudokuPadPuzzle, type LoadSudokuPadPuzzleOptions } from "../loader/importPuzzle";
-import { resolveSudokuPadInput } from "../loader/resolveInput";
+import { readSudokuPadUrlSettings, resolveSudokuPadInput } from "../loader/resolveInput";
+import type { SudokuPadUrlSettings } from "../types/formats";
 import type { SudokuPadImportContext, SudokuPadImportResult } from "../types/import";
 import type { SudokuPadMetadata } from "../types/source";
 import { SPHENPAD_PUZZLE_DEFINITION_SCHEMA_VERSION } from "../version";
@@ -67,20 +68,81 @@ export function definitionFromSudokuPadImport(result: SudokuPadImportResult): { 
   return { key, def, raw: result.sourcePuzzle };
 }
 
+/** Catalog links carry presentation settings separately from the stable payload ID.
+ * Never change the selected puzzle-pack member as part of a presentation repair.
+ * Explicit settings already captured during direct import take precedence.
+ */
+export function withArchivePresentationSettings(settings: SudokuPadUrlSettings, archiveUrl?: string): SudokuPadUrlSettings {
+  const link = readSudokuPadUrlSettings(archiveUrl);
+  if (!link) return settings;
+  const merged: SudokuPadUrlSettings = {
+    ...settings,
+    raw: { ...settings.raw, ...Object.fromEntries(Object.entries(link.raw).filter(([key]) => !(key in settings.raw))) },
+    render: { ...settings.render, ...Object.fromEntries(Object.entries(link.render).filter(([key]) => !(key in settings.render))) },
+    experimental: settings.experimental || link.experimental,
+  };
+  if (settings.puzzleFont === undefined && settings.digitFont === undefined) {
+    if (link.puzzleFont !== undefined) merged.puzzleFont = link.puzzleFont;
+    if (link.digitFont !== undefined) merged.digitFont = link.digitFont;
+  }
+  if (settings.routeTheme === undefined && link.routeTheme !== undefined) merged.routeTheme = link.routeTheme;
+  return merged;
+}
+
+// Definitions are immutable during solving; compute the cache identity once per
+// definition object, not on every background save or pencilmark input.
+const importContextCache = new WeakMap<PuzzleDefinition, {
+  context: SudokuPadImportContext;
+  key: string;
+  needsRecovery: boolean;
+}>();
+
+function definitionImportContext(def: PuzzleDefinition) {
+  const cached = importContextCache.get(def);
+  if (cached) return cached;
+  const base = def.sourceContext ?? { sourceId: def.sourceId, urlSettings: emptySudokuPadUrlSettings() };
+  const urlSettings = def.meta.creatorPuzzle ? base.urlSettings : withArchivePresentationSettings(base.urlSettings, def.meta.archiveSudokuPadUrl);
+  const context = { ...base, urlSettings };
+  const result = {
+    context,
+    key: JSON.stringify(context),
+    needsRecovery: !def.meta.creatorPuzzle && Boolean(def.sourcePayload) && JSON.stringify(base.urlSettings) !== JSON.stringify(urlSettings),
+  };
+  importContextCache.set(def, result);
+  return result;
+}
+
+export function effectiveSudokuPadImportContext(def: PuzzleDefinition): SudokuPadImportContext {
+  return definitionImportContext(def).context;
+}
+
+// Cache identity includes explicit URL settings, not just the compressed payload.
+export function sudokuPadImportContextKey(def: PuzzleDefinition): string {
+  return definitionImportContext(def).key;
+}
+
+export function needsArchivePresentationRecovery(def: PuzzleDefinition): boolean {
+  return definitionImportContext(def).needsRecovery;
+}
+
 export interface LoadSudokuPadForAppOptions {
+  /** Associated catalog link; its presentation settings do not replace the cache/puzzle ID. */
+  archiveUrl?: string;
+  /** Effective stored context for refreshes by source ID. */
+  urlSettings?: SudokuPadUrlSettings;
   preloadedPayload?: string;
   skipCounterFetch?: boolean;
 }
 
 export async function loadSudokuPadForApp(input: string, options: LoadSudokuPadForAppOptions = {}): Promise<{ key: string; def: PuzzleDefinition; raw: SudokuPadImportResult["sourcePuzzle"] }> {
-  const fetchOptions: LoadSudokuPadPuzzleOptions = { ...sphenPadSudokuPadFetchOptions() };
+  const fetchOptions: LoadSudokuPadPuzzleOptions = { ...sphenPadSudokuPadFetchOptions(), ...(options.urlSettings ? { urlSettings: options.urlSettings } : {}) };
   let result: SudokuPadImportResult;
   if (options.preloadedPayload !== undefined) {
     const resolved = await resolveSudokuPadInput(input, { ...fetchOptions, resolvedPayload: true });
     const context: SudokuPadImportContext = {
       sourceId: resolved.sourceId || input,
       ...(resolved.format ? { format: resolved.format } : {}),
-      urlSettings: resolved.urlSettings,
+      urlSettings: withArchivePresentationSettings(options.urlSettings ?? resolved.urlSettings, options.archiveUrl),
     };
     result = await loadResolvedSudokuPadPayload(options.preloadedPayload, { ...fetchOptions, context });
   } else {
@@ -90,12 +152,9 @@ export async function loadSudokuPadForApp(input: string, options: LoadSudokuPadF
 }
 
 export async function rehydrateImportedSudokuPadDefinition(def: PuzzleDefinition): Promise<PuzzleDefinition> {
-  if (def.scene && def.logic) return def;
   if (!def.sourcePayload || def.meta.creatorPuzzle) return def;
-  const context: SudokuPadImportContext = def.sourceContext ?? {
-    sourceId: def.sourceId,
-    urlSettings: emptySudokuPadUrlSettings(),
-  };
+  if (def.scene && def.logic && !needsArchivePresentationRecovery(def)) return def;
+  const context = effectiveSudokuPadImportContext(def);
   const result = await loadResolvedSudokuPadPayload(def.sourcePayload, {
     ...sphenPadSudokuPadFetchOptions(),
     context,
@@ -108,6 +167,6 @@ export async function rehydrateImportedSudokuPadDefinition(def: PuzzleDefinition
     id: def.id || rebuilt.id,
     sourceId: def.sourceId || rebuilt.sourceId,
     sourcePayload: def.sourcePayload,
-    sourceContext: def.sourceContext ?? rebuilt.sourceContext,
+    sourceContext: def.sourceContext ? context : rebuilt.sourceContext,
   };
 }

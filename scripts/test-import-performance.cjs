@@ -15,14 +15,15 @@ test('Each decoded preview retains its memoized progress and render subtree', ()
   assert.match(ui, /const ArchivePreviewCanvas = memo\(/);
   assert.match(ui, /const progress = useMemo\(\(\) => makeInitialProgress\(def\), \[def\]\)/);
   assert.match(ui, /<ArchivePreviewCanvas def=\{previewDef\} strictScale \/>/);
-  assert.match(ui, /<ArchivePreviewCanvas def=\{previewedPuzzles\.get\(rulesDialogEntry\.id\)!\} \/>/);
+  assert.match(ui, /<ArchivePreviewCanvas def=\{previewedPuzzles\.get\(rulesDialogEntry\.previewKey\)!\} \/>/);
 });
 test('Observer callbacks do not change on every preview result', () => {
-  assert.match(ui, /previewCacheRef\.current\.get\(entry\.id\)/);
+  assert.match(ui, /previewCacheRef\.current\.get\(entry\.previewKey\)/);
+  assert.match(ui, /previewKey: JSON\.stringify\(\[entry\.id, entry\.sourceId, entry\.sudokuPadUrl, entry\.cacheKey\]\)/);
   assert.match(ui, /\}, \[catalog\]\);\s*const processPreviewQueue/);
   assert.match(ui, /\}, \[active, processPreviewQueue\]\);/);
   assert.match(ui, /\}, \[active, visibleRows, queuePreviewLoad\]\);/);
-  assert.match(ui, /previewAttemptedRef\.current\.has\(entry\.id\)/);
+  assert.match(ui, /previewAttemptedRef\.current\.has\(entry\.previewKey\)/);
 });
 test('Tab switches cancel stale work and never mix CtC and LMG previews', () => {
   assert.match(ui, /if \(generation !== manifestRequestRef\.current\) return null/);

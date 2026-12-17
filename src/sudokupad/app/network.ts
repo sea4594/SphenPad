@@ -2,7 +2,7 @@ import { apiEncodePuzzleId, apiPuzzleUrlLegacy, apiPuzzleUrlLegacyProxy, type Su
 import { SudokuPadAssetResolver, type SudokuPadAssetKind } from "../assets/assetResolver";
 
 function env(name: string): string | undefined {
-  const value = (import.meta.env as Record<string, string | undefined>)[name];
+  const value = (import.meta.env as Record<string, string | undefined> | undefined)?.[name];
   return value?.trim() || undefined;
 }
 

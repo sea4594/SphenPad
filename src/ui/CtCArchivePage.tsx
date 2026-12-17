@@ -54,6 +54,7 @@ type ArchiveEntry = {
 
 type PreparedArchiveEntry = ArchiveEntry & {
   sourceKey: string;
+  previewKey: string;
   constraintTypes: string[];
   titleLower: string;
   constraintsLower: string;
@@ -316,6 +317,7 @@ function prepareArchiveEntry(entry: ArchiveEntry): PreparedArchiveEntry {
   return {
     ...entry,
     sourceKey: sourceId ? normalizePuzzleKey(sourceId) : "",
+    previewKey: JSON.stringify([entry.id, entry.sourceId, entry.sudokuPadUrl, entry.cacheKey]),
     constraintTypes: splitConstraintTypes(entry.subTypeConstraints),
     titleLower,
     constraintsLower,
@@ -961,40 +963,41 @@ export function CtCArchivePage(props: { active?: boolean }) {
   );
 
   const loadPuzzlePreview = useCallback(async (entry: PreparedArchiveEntry) => {
-    const cached = previewCacheRef.current.get(entry.id);
+    const cached = previewCacheRef.current.get(entry.previewKey);
     if (cached) return cached;
     const generation = manifestRequestRef.current;
 
     const importSource = clean(entry.sourceId || entry.sudokuPadUrl);
     if (!importSource) {
-      loadingQueueRef.current.delete(entry.id);
+      loadingQueueRef.current.delete(entry.previewKey);
       return null;
     }
 
     try {
       const cachedPayload = await loadCachedPuzzlePayload(entry, catalog);
       if (!cachedPayload) {
-        loadingQueueRef.current.delete(entry.id);
+        loadingQueueRef.current.delete(entry.previewKey);
         return null;
       }
       if (generation !== manifestRequestRef.current) return null;
 
       const { def } = await loadFromSudokuPad(importSource, {
         preloadedPayload: cachedPayload,
+        archiveUrl: entry.sudokuPadUrl,
         skipCounterFetch: true,
       });
       // A tab switch may have occurred during the async decode.
       if (generation !== manifestRequestRef.current) return null;
-      previewCacheRef.current.set(entry.id, def);
+      previewCacheRef.current.set(entry.previewKey, def);
 
-      setPreviewedPuzzles((prev) => new Map(prev).set(entry.id, def));
-      setPreviewRulesByEntryId((prev) => new Map(prev).set(entry.id, clean(def.meta?.rules) || "No rules available."));
+      setPreviewedPuzzles((prev) => new Map(prev).set(entry.previewKey, def));
+      setPreviewRulesByEntryId((prev) => new Map(prev).set(entry.previewKey, clean(def.meta?.rules) || "No rules available."));
       return def;
     } catch {
       // Silently fail for previews
       return null;
     } finally {
-      loadingQueueRef.current.delete(entry.id);
+      loadingQueueRef.current.delete(entry.previewKey);
     }
   }, [catalog]);
 
@@ -1020,10 +1023,10 @@ export function CtCArchivePage(props: { active?: boolean }) {
 
   const queuePreviewLoad = useCallback((entry: PreparedArchiveEntry) => {
     if (!active) return;
-    if (previewAttemptedRef.current.has(entry.id) || loadingQueueRef.current.has(entry.id) || previewCacheRef.current.has(entry.id)) return;
+    if (previewAttemptedRef.current.has(entry.previewKey) || loadingQueueRef.current.has(entry.previewKey) || previewCacheRef.current.has(entry.previewKey)) return;
 
-    previewAttemptedRef.current.add(entry.id);
-    loadingQueueRef.current.add(entry.id);
+    previewAttemptedRef.current.add(entry.previewKey);
+    loadingQueueRef.current.add(entry.previewKey);
     pendingQueueRef.current.push(entry);
     void processPreviewQueue();
   }, [active, processPreviewQueue]);
@@ -1031,7 +1034,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
   useEffect(() => {
     if (active) return;
     // Unstarted work may be queued again when this page is revisited.
-    for (const entry of pendingQueueRef.current) previewAttemptedRef.current.delete(entry.id);
+    for (const entry of pendingQueueRef.current) previewAttemptedRef.current.delete(entry.previewKey);
     pendingQueueRef.current = [];
     loadingQueueRef.current.clear();
   }, [active]);
@@ -1209,6 +1212,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
 
     const { key, def } = await loadFromSudokuPad(importSource, {
       preloadedPayload: cachedPayload,
+      archiveUrl: entry.sudokuPadUrl,
       skipCounterFetch: true,
     });
 
@@ -1421,7 +1425,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
 
   async function onOpenRulesDialog(entry: PreparedArchiveEntry) {
     setRulesDialogEntry(entry);
-    if (previewRulesByEntryId.has(entry.id)) return;
+    if (previewRulesByEntryId.has(entry.previewKey)) return;
 
     setRulesDialogBusy(true);
     try {
@@ -1778,7 +1782,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
               {visibleRows.map((entry) => {
                 const solved = entry.sourceKey ? completedKeys.has(entry.sourceKey) : false;
                 const display = (value: string) => clean(value) || "~";
-                const previewDef = previewedPuzzles.get(entry.id);
+                const previewDef = previewedPuzzles.get(entry.previewKey);
                 const constraints = entry.constraintTypes.length ? entry.constraintTypes
                   : catalog === "lmg" && previewDef ? puzzleConstraintLabels(previewDef) : [];
                 const author = clean(entry.puzzleAuthor) || (catalog === "lmg" ? clean(previewDef?.meta?.author) : "");
@@ -2015,8 +2019,8 @@ export function CtCArchivePage(props: { active?: boolean }) {
               </button>
 
               <div className="archiveRulesPreview" aria-label="Puzzle preview">
-                {previewedPuzzles.get(rulesDialogEntry.id) ? (
-                  <ArchivePreviewCanvas def={previewedPuzzles.get(rulesDialogEntry.id)!} />
+                {previewedPuzzles.get(rulesDialogEntry.previewKey) ? (
+                  <ArchivePreviewCanvas def={previewedPuzzles.get(rulesDialogEntry.previewKey)!} />
                 ) : (
                   <div className="archiveRulesPreviewFallback muted">
                     {rulesDialogBusy ? "" : "Puzzle preview unavailable."}
@@ -2029,7 +2033,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
                 <div className="archiveRulesBody">
                   {rulesDialogBusy
                     ? ""
-                    : (previewRulesByEntryId.get(rulesDialogEntry.id) || "No rules available.")}
+                    : (previewRulesByEntryId.get(rulesDialogEntry.previewKey) || "No rules available.")}
                 </div>
               </div>
 

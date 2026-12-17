@@ -7,6 +7,7 @@ import type { CellRC, PersistedPuzzle, PuzzleProgress, LineStroke, PuzzleDefinit
 import { fmtHMS } from "../core/time";
 import { makeInitialProgress } from "../core/scl";
 import { loadFromSudokuPad, SUDOKUPAD_IMPORT_REVISION } from "../core/sudokupad";
+import { effectiveSudokuPadImportContext, rehydrateImportedSudokuPadDefinition, sudokuPadImportContextKey } from "../sudokupad/app/coreAdapter";
 import type { Patch } from "../core/undo";
 import { applyPatchShared, invertPatch, patchAt } from "../core/undo";
 import { PauseOverlay } from "./PauseOverlay";
@@ -863,17 +864,19 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const source = (data.def.sourceId ?? key ?? "").trim();
     if (!source) return;
 
-    const refreshKey = `${key}::${source}`;
+    const context = effectiveSudokuPadImportContext(data.def);
+    const contextKey = sudokuPadImportContextKey(data.def);
+    const refreshKey = `${key}::${source}::${contextKey}`;
     if (metadataRefreshInFlightRef.current.has(refreshKey)) return;
     metadataRefreshInFlightRef.current.add(refreshKey);
 
     (async () => {
       try {
-        const loaded = await loadFromSudokuPad(source);
+        const loaded = await loadFromSudokuPad(source, { urlSettings: context.urlSettings });
         // The fetch may finish after the solver has entered pencil marks.
         // Metadata must never restore the progress snapshot captured before it began.
         const current = latestDataRef.current;
-        if (!current || (current.def.sourceId ?? key).trim() !== source) return;
+        if (!current || (current.def.sourceId ?? key).trim() !== source || sudokuPadImportContextKey(current.def) !== contextKey) return;
         const freshMeta = loaded.def.meta;
         const nextTitle = (freshMeta.title ?? current.def.meta.title ?? "").trim();
         const nextAuthor = (freshMeta.author ?? current.def.meta.author ?? "").trim();
@@ -1003,15 +1006,17 @@ export function PuzzlePage(props: { editor?: boolean }) {
     const source = (data.def.sourceId ?? key ?? "").trim();
     if (!source) return;
 
-    const refreshKey = `${key}::${source}::defv${currentRevision}`;
+    const context = effectiveSudokuPadImportContext(data.def);
+    const contextKey = sudokuPadImportContextKey(data.def);
+    const refreshKey = `${key}::${source}::defv${currentRevision}::${contextKey}`;
     if (definitionRefreshInFlightRef.current.has(refreshKey)) return;
     definitionRefreshInFlightRef.current.add(refreshKey);
 
     (async () => {
       try {
-        const loaded = await loadFromSudokuPad(source);
+        const loaded = await loadFromSudokuPad(source, { urlSettings: context.urlSettings });
         const current = latestDataRef.current;
-        if (!current || (current.def.sourceId ?? key).trim() !== source) return;
+        if (!current || (current.def.sourceId ?? key).trim() !== source || sudokuPadImportContextKey(current.def) !== contextKey) return;
         if ((current.def.importRevision ?? 0) >= SUDOKUPAD_IMPORT_REVISION) return;
         // Preserve archive-specific meta that loadFromSudokuPad does not populate.
         const oldMeta = current.def.meta ?? {};
@@ -1100,11 +1105,10 @@ export function PuzzlePage(props: { editor?: boolean }) {
           archiveYouTubeUrl: clean(entry.youtubeUrl),
           archiveSudokuPadUrl: clean(entry.sudokuPadUrl),
         };
-        const next: PersistedPuzzle = {
-          ...current,
-          def: { ...current.def, meta: nextMeta },
-        };
-        await persist(next, false);
+        const recoveredDef = await rehydrateImportedSudokuPadDefinition({ ...current.def, meta: nextMeta });
+        const latest = latestDataRef.current;
+        if (!latest || latest.def !== current.def) return;
+        await persist({ ...latest, def: recoveredDef }, false);
       } catch {
         // Ignore; archive manifest may not exist in non-archive builds.
       } finally {
