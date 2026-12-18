@@ -21,6 +21,8 @@ import { SolverTapButton } from "./SolverTapButton";
 import { LINE_GRID_SIZES, normalizeLineGridSize, isFractionalLineSegment, linePointCells } from "./solverLineGrid";
 import { removeProgressLine, type ProgressLineTarget } from "../sudokupad/app/progressScene";
 import { GridCanvas } from "./GridCanvas";
+import { CenterLineMarkSizeControl } from "./CenterLineMarkSizeControl";
+import { normalizeCenterLineMarkSize } from "../core/centerLineMarkSize";
 import { AfterFirstPaint } from "./AfterFirstPaint";
 import { YouTubePlayer } from "./YouTubePlayer";
 import {
@@ -399,6 +401,7 @@ function migrateProgressToDefinition(oldData: PersistedPuzzle, nextDef: PuzzleDe
     linePaletteKind: old.linePaletteKind ?? "both",
     lineDoubleMode: old.lineDoubleMode ?? false,
     lineGridSize: normalizeLineGridSize(old.lineGridSize),
+    lineCenterMarkSize: normalizeCenterLineMarkSize(old.lineCenterMarkSize),
     activeTool: old.activeTool,
     storedSelectionWhenLineTool: old.storedSelectionWhenLineTool?.filter((rc) => inBoundsFor(nextDef, rc)),
     lines,
@@ -769,6 +772,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
       linePaletteKind: progress.linePaletteKind === "center" || progress.linePaletteKind === "edge" ? progress.linePaletteKind : "both",
       lineDoubleMode: progress.lineDoubleMode ?? false,
       lineGridSize: normalizeLineGridSize(progress.lineGridSize),
+      lineCenterMarkSize: normalizeCenterLineMarkSize(progress.lineCenterMarkSize),
       activeTool:
         progress.activeTool ??
         (progress.entryMode === "center" ? "center" : progress.entryMode === "corner" ? "corner" : "value"),
@@ -1530,6 +1534,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
         linePaletteKind: data.progress.linePaletteKind,
         lineDoubleMode: data.progress.lineDoubleMode,
         lineGridSize: data.progress.lineGridSize,
+        lineCenterMarkSize: data.progress.lineCenterMarkSize,
       };
       const normalizedProgress = maybePromoteToInProgress(nextProgress);
       const nextData: PersistedPuzzle = {
@@ -2746,6 +2751,12 @@ export function PuzzlePage(props: { editor?: boolean }) {
                 {LINE_GRID_SIZES.map((size) => <option key={size} value={size}>{size === "free" ? "Free" : size === 1 ? "1" : `1/${size}`}</option>)}
               </select>
             </label>
+            <CenterLineMarkSizeControl
+              boardLayoutRef={gridLayoutRef}
+              size={data.progress.lineCenterMarkSize}
+              color={data.progress.linePaletteColor}
+              onChange={(size) => updateSessionField("lineCenterMarkSize", () => size)}
+            />
             {data.progress.lineGridSize === "free" && <div className="muted">Freehand drawing does not snap, double, or draw-to-erase. Hold delete to select a stroke.</div>}
             <button className="btn primary" onClick={() => setLineSettingsOpen(false)}>Done</button>
           </div>

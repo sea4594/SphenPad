@@ -23,6 +23,7 @@ function sceneProgressOnly(
   lineCenterMarks: PuzzleProgress["lineCenterMarks"],
   lineEdgeMarks: PuzzleProgress["lineEdgeMarks"],
   status: PuzzleProgress["status"],
+  lineCenterMarkSize: PuzzleProgress["lineCenterMarkSize"],
 ): PuzzleProgress {
   return {
     totalMillis: 0,
@@ -32,6 +33,7 @@ function sceneProgressOnly(
     cells,
     lines,
     lineCenterMarks,
+    lineCenterMarkSize,
     lineEdgeMarks,
     entryMode: "value",
     alphabetMode: false,
@@ -98,12 +100,12 @@ export interface GridCanvasProps {
 export function GridCanvas(props: GridCanvasProps) {
   const { def, progress, interactive = true, previewMode = false, strictScale = false, requestedHeight, scalePuzzleStrokes = false, conflictCheckerEnabled, wrongDigitCheckerEnabled = false, additionalConflictCells = EMPTY_CONFLICT_CELLS, hideAuthoredEntries = false, selectedCreatorObjectIds = EMPTY_CREATOR_OBJECT_IDS } = props;
   const interactionProgress = useMemo(() => previewMode ? { ...progress, selection: [], multiSelect: false } : progress, [previewMode, progress]);
-  const { cells: sceneCells, lines: sceneLines, lineCenterMarks: sceneCenterMarks, lineEdgeMarks: sceneEdgeMarks, status: sceneStatus } = progress;
+  const { cells: sceneCells, lines: sceneLines, lineCenterMarks: sceneCenterMarks, lineEdgeMarks: sceneEdgeMarks, status: sceneStatus, lineCenterMarkSize: sceneCenterMarkSize } = progress;
   // Scene rendering ignores timer/selection/tool/pause state. Keeping this
   // object stable prevents expensive SVG reconstruction for ordinary UI actions.
   const sceneProgress = useMemo(
-    () => sceneProgressOnly(sceneCells, sceneLines, sceneCenterMarks, sceneEdgeMarks, sceneStatus),
-    [sceneCells, sceneLines, sceneCenterMarks, sceneEdgeMarks, sceneStatus],
+    () => sceneProgressOnly(sceneCells, sceneLines, sceneCenterMarks, sceneEdgeMarks, sceneStatus, sceneCenterMarkSize),
+    [sceneCells, sceneLines, sceneCenterMarks, sceneEdgeMarks, sceneStatus, sceneCenterMarkSize],
   );
   const theme = useTheme();
   const surfaceRef = useRef<HTMLDivElement | null>(null);

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T00:28:21.151Z",
+  "generatedAt": "2026-12-18T02:29:29.157Z",
   "phase": "11L",
   "target": "SphenPad Phase 11 / SudokuMaker creator parity on pinned SudokuPad 0.612.0",
   "productionInputs": [
@@ -53319,6 +53319,11 @@
       "sha256": "6c4b8c286b10b1bfe355321ec5334a22a2348c688e721b5f3966b764d9ca256d"
     },
     {
+      "path": "src/core/centerLineMarkSize.ts",
+      "bytes": 715,
+      "sha256": "c6e7756791ac3bf21feea1f32d4bfb6dc51b9af297e090a9383a4e50f6262944"
+    },
+    {
       "path": "src/core/ctcArchiveSheetParser.ts",
       "bytes": 6154,
       "sha256": "4a54f5bf1f9fe7d6e2edf90c062c041a58c31813b5617e39d365e2396dbd4795"
@@ -53335,8 +53340,8 @@
     },
     {
       "path": "src/core/model.ts",
-      "bytes": 4673,
-      "sha256": "b82ec768ae37e6d3d8bce83e5cda4fd2a71be026e98ef35348b96dca1f8afddb"
+      "bytes": 4782,
+      "sha256": "293a8b4ec265762e791f02b5017a2d26cbbecb3a87eb4bc65896526bc6d67ce8"
     },
     {
       "path": "src/core/puzzleSync.ts",
@@ -53440,8 +53445,8 @@
     },
     {
       "path": "src/sudokupad/app/progressScene.ts",
-      "bytes": 19627,
-      "sha256": "cd8812f232b5b858c1e5a5ecf07b8ffdc9dd6e7fb4d2eb3987efe687ab42f9b5"
+      "bytes": 19864,
+      "sha256": "4570736eac463e6f1a1bd18732967c4d01163c5412124ba20a39b4a5b847ffe8"
     },
     {
       "path": "src/sudokupad/assets/applyAssets.ts",
@@ -53864,6 +53869,11 @@
       "sha256": "942d9bf399a793ea6fdda8b552e36ba922af56b329a4dc72ff479282f73f0d6a"
     },
     {
+      "path": "src/ui/CenterLineMarkSizeControl.tsx",
+      "bytes": 3184,
+      "sha256": "46ffae17b10e186beee2ef93c2bcbc47fa1d37fcca9018384f07176917f89bc6"
+    },
+    {
       "path": "src/ui/CheckAnswersOverlay.tsx",
       "bytes": 1632,
       "sha256": "47b6c622819e8901fbc98b363705b22ad58b6a52396269e06e27d0cd53e9ff0f"
@@ -53905,8 +53915,8 @@
     },
     {
       "path": "src/ui/GridCanvas.tsx",
-      "bytes": 22755,
-      "sha256": "874480ba97fe6595730b95a117f1ab44b3276b7cbad6a62c2108823244d5bfff"
+      "bytes": 22922,
+      "sha256": "41916b20ac696fc77f68be36bc3a6cb99da910645e3a437be90952707cb4388a"
     },
     {
       "path": "src/ui/icons.tsx",
@@ -53980,8 +53990,8 @@
     },
     {
       "path": "src/ui/PuzzlePage.tsx",
-      "bytes": 131013,
-      "sha256": "a6f0eee9ace3db3e303c5b7ad85f6da186209699a4f52f463717486dfa95bea9"
+      "bytes": 131677,
+      "sha256": "fa985c3c1456ec83d80290ca2d6eb202c03cd511d6e35e492792d81562cdac0d"
     },
     {
       "path": "src/ui/SelectControl.tsx",
@@ -76253,24 +76263,24 @@
       "sha256": "d167f36d027e4aae1afc6fa8bcec970421049d5cfc2d631c3afb20d12097354a"
     },
     {
-      "path": "dist/assets/index-Crga1mJT.js",
-      "bytes": 1251128,
-      "sha256": "828c8625d955a02a693897e765ac1a59d96c3c3a58a62339cc72ef472768b10b"
+      "path": "dist/assets/index-DkxJAtdB.js",
+      "bytes": 1253410,
+      "sha256": "e0d30de383c46fe8131930ce04c20365d2f91270737a378bb8781064f7b88027"
     },
     {
-      "path": "dist/assets/persistence-BU88cD7r.js",
+      "path": "dist/assets/persistence-DAoVBqqa.js",
       "bytes": 1788,
-      "sha256": "69f14ba48b4e908f1168bd0f4d3f8ce1fb2039a7e7bbd105dcf17393e798f6e3"
+      "sha256": "ed60cf77e87f8db058ebb5319984759fc1de6073a55b318e9113eda413e4aa1f"
     },
     {
-      "path": "dist/assets/PuzzleCreatorPage-B1KpWDSD.js",
+      "path": "dist/assets/PuzzleCreatorPage-CM-fYTkX.js",
       "bytes": 6161,
-      "sha256": "f7e481cf75a6cd0082670890edecf9922d2911333c358ecb18b53a40875abf89"
+      "sha256": "d8562b188e09e276aae9bfe6eb427533553d1907620973a2ddb3fa375612161c"
     },
     {
-      "path": "dist/assets/PuzzleEditorPage-COS42jNa.js",
+      "path": "dist/assets/PuzzleEditorPage-CDqo6Mu0.js",
       "bytes": 173538,
-      "sha256": "4fa1061c6838d1a6d92034cffc82fe871d481a57493f0e74ea427846e5b40a0d"
+      "sha256": "f07e73b97275ec7a7e56de0513ffdae9ce869161d87a9c454a0177e946909e28"
     },
     {
       "path": "dist/assets/PuzzleEditorPage-DezS-PdD.css",
@@ -76295,7 +76305,7 @@
     {
       "path": "dist/index.html",
       "bytes": 2045,
-      "sha256": "4a990ed8bc97271204db9b494fa17246a553cccbad6f285c303000f7d75ee299"
+      "sha256": "8e79e4aabaf108cb45b789bf03679d844cd45d4332457012e1d8a207efc054cb"
     },
     {
       "path": "dist/lmg/lmg-manifest.json",
@@ -107489,5 +107499,5 @@
     }
   ],
   "bundleBuilt": true,
-  "releaseContentSha256": "5e3b990ce7dc797986042d903056bd47aa55ed265137db9bd312da4f29fce767"
+  "releaseContentSha256": "3e10e8d788d8c16425855c52080a9fc414f4139e7b79e60bc5dc205b55c4c2a2"
 }

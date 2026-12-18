@@ -135,6 +135,8 @@ export type PuzzleProgress = {
   lineDoubleMode: boolean;
   /** Subdivisions per cell; absent in older saves means one. */
   lineGridSize?: LineGridSize;
+  /** Local display preference for center X/O marks, in percent of a cell. */
+  lineCenterMarkSize?: number;
 
   // Exactly one visible tool on the puzzle page.
   activeTool: "value" | "center" | "corner" | "highlight" | "line";

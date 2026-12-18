@@ -1,4 +1,5 @@
 import type { LineStroke, PuzzleProgress } from "../../core/model";
+import { centerLineMarkGeometry } from "../../core/centerLineMarkSize";
 import type { SudokuPadScene } from "../types/scene";
 import type { PuzzleLogic } from "../types/logic";
 import { computePuzzleConflictCells, computePuzzleConflictMarks } from "./conflicts";
@@ -260,22 +261,23 @@ function xMark(center: [number, number], radius: number, color: string, thicknes
 function progressMarks(progress: PuzzleProgress, rows: number, cols: number): { lines: SudokuPadSourceLine[]; graphics: SudokuPadSourceGraphic[] } {
   const lines: SudokuPadSourceLine[] = [];
   const graphics: SudokuPadSourceGraphic[] = [];
+  const centerGeometry = centerLineMarkGeometry(progress.lineCenterMarkSize);
   for (const mark of progress.lineCenterMarks ?? []) {
     const center: [number, number] = [mark.rc.r + 0.5, mark.rc.c + 0.5];
     if (mark.kind === "circle") {
       graphics.push({
         target: "cell-pen",
         center,
-        width: 0.36,
-        height: 0.36,
+        width: centerGeometry.diameter,
+        height: centerGeometry.diameter,
         rounded: true,
         backgroundColor: "none",
         borderColor: mark.color,
-        borderSize: 3.456,
+        borderSize: centerGeometry.stroke,
         className: "sphenpad-user-mark",
       });
     } else {
-      lines.push(...xMark(center, 0.18, mark.color, 3.456));
+      lines.push(...xMark(center, centerGeometry.radius, mark.color, centerGeometry.stroke));
     }
   }
   for (const mark of progress.lineEdgeMarks ?? []) {
