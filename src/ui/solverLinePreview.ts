@@ -3,46 +3,15 @@ import { progressLines } from "../sudokupad/app/progressScene";
 import { SUDOKUPAD_CELL_SIZE } from "../sudokupad/types/scene";
 import type { SudokuPadSourceLine } from "../sudokupad/types/source";
 
+import { editSolverLines, type LineColorIndex } from "../core/solverLineGeometry";
+export { indexSolverLineColors, solverSegmentAction, solverSegmentAllowsAction, solverSegmentCanDrawAll, solverSegmentHasInk, type LineColorIndex } from "../core/solverLineGeometry";
+
 type Kind = "center" | "edge";
 type Segment = { a: CellRC; b: CellRC };
-export type LineColorIndex = Record<Kind, Map<string, string[]>>;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-export function solverSegmentKey({ a, b }: Segment): string {
-  const ak = `${a.r},${a.c}`, bk = `${b.r},${b.c}`;
-  return ak < bk ? `${ak}|${bk}` : `${bk}|${ak}`;
-}
-
-export function indexSolverLineColors(lines: PuzzleProgress["lines"]): LineColorIndex {
-  const index: LineColorIndex = { center: new Map(), edge: new Map() };
-  for (const stroke of lines) {
-    if (stroke.freehand) continue;
-    const bySegment = index[stroke.kind === "edge" ? "edge" : "center"];
-    for (const segment of stroke.segments) {
-      const key = solverSegmentKey(segment);
-      const colors = bySegment.get(key) ?? [];
-      if (!colors.includes(stroke.color)) colors.push(stroke.color);
-      bySegment.set(key, colors);
-    }
-  }
-  return index;
-}
-
 export function solverLinePreviewLines(progress: PuzzleProgress, segments: Segment[], kind: Kind, action: "draw" | "erase", index: LineColorIndex): SudokuPadSourceLine[] {
-  const colors = index[kind];
-  const matching = (strokeKind: string) => (strokeKind === "edge" ? "edge" : "center") === kind;
-  const keys = new Set(segments.map(solverSegmentKey));
-  const lines = action === "erase"
-    ? progress.lines.map((stroke) => !stroke.freehand && matching(stroke.kind) ? { ...stroke, segments: stroke.segments.filter((segment) => {
-      const key = solverSegmentKey(segment);
-      if (!keys.has(key)) return true;
-      return (colors.get(key) ?? []).includes(progress.linePaletteColor) && stroke.color !== progress.linePaletteColor;
-    }) } : stroke).filter((stroke) => stroke.segments.length > 0)
-    : [...progress.lines, { kind, color: progress.linePaletteColor, segments: segments.filter((segment) => {
-      const list = colors.get(solverSegmentKey(segment)) ?? [];
-      return !list.includes(progress.linePaletteColor) && list.length < (progress.lineDoubleMode ? 2 : 1);
-    }) }];
-  return progressLines({ ...progress, lines });
+  return progressLines({ ...progress, lines: editSolverLines(progress, segments, kind, action, index) });
 }
 
 /** Reconcile only this transient SVG group, synchronously in the pointer event.

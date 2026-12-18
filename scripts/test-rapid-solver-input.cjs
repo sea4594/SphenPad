@@ -17,11 +17,13 @@ const extract = (name) => {
   assert.ok(fn, `Missing ${name}`);
   return fn.getText(ast);
 };
-const names = ['rcKey', 'sameSelection', 'segKey', 'lineKindNamespace', 'segKeyWithKind', 'isPatchLike', 'toPatchEntry', 'normalizeSelection', 'toHistoryEntry', 'toHistorySelection', 'selectionOnlyTransition', 'isSelectionOnlyHistoryEntry', 'makeSelectionHistoryEntry', 'normalizeUndoSelectionHistory', 'normalizeRedoSelectionHistory', 'splitTrailingSelectionHistory', 'withTrailingSelectionHistoryEntry', 'normalizeSelectionHistories', 'symbolSortRank', 'compareSymbols', 'maybePromoteToInProgress', 'persist', 'applyPatches', 'pushPatch', 'applySessionPatches', 'pushSessionPatch', 'updateSessionField', 'persistHistory', 'flushHeldHistory', 'undo', 'redo', 'stopHoldRepeat', 'startHoldRepeat', 'runHoldAction', 'setSelection', 'setActiveTool', 'applyDigit', 'selectMatchingCells', 'clearFeatureType', 'handleBackspace', 'onLineTapCell', 'onLineTapEdge', 'onLineStroke'];
+const names = ['rcKey', 'sameSelection', 'segKey', 'isPatchLike', 'toPatchEntry', 'normalizeSelection', 'toHistoryEntry', 'toHistorySelection', 'selectionOnlyTransition', 'isSelectionOnlyHistoryEntry', 'makeSelectionHistoryEntry', 'normalizeUndoSelectionHistory', 'normalizeRedoSelectionHistory', 'splitTrailingSelectionHistory', 'withTrailingSelectionHistoryEntry', 'normalizeSelectionHistories', 'symbolSortRank', 'compareSymbols', 'maybePromoteToInProgress', 'persist', 'applyPatches', 'pushPatch', 'applySessionPatches', 'pushSessionPatch', 'updateSessionField', 'persistHistory', 'flushHeldHistory', 'undo', 'redo', 'stopHoldRepeat', 'startHoldRepeat', 'runHoldAction', 'setSelection', 'setActiveTool', 'applyDigit', 'selectMatchingCells', 'clearFeatureType', 'handleBackspace', 'onLineTapCell', 'onLineTapEdge', 'onLineStroke'];
 const keyboardEffect = find((node) => ts.isCallExpression(node) && node.expression.getText(ast) === 'useEffect' && node.arguments[0]?.getText(ast).includes('const toolCycle:'));
 assert.ok(keyboardEffect, 'Missing keyboard listener');
 const undoModule = { exports: {} };
 new Function('exports', compile(read('src/core/undo.ts')))(undoModule.exports);
+const geometryModule = { exports: {} };
+new Function('exports', compile(read('src/core/solverLineGeometry.ts')))(geometryModule.exports);
 const makeCell = () => ({ notes: { center: new Set(), corner: new Set(), candidates: new Set() }, highlights: [] });
 const initial = { def: {}, updatedAt: 1, undo: [], redo: [], progress: {
   cells: Array.from({ length: 2 }, () => Array.from({ length: 3 }, makeCell)), selection: [{ r: 0, c: 0 }], activeTool: 'value', entryMode: 'value', status: 'in_progress', paused: false, totalMillis: 0, multiSelect: false, alphabetMode: false, alphabetPage: 0, highlightPalettePage: 0, lines: [], lineCenterMarks: [], lineEdgeMarks: [], linePaletteColor: '#000000', lineDoubleMode: false,
@@ -43,7 +45,7 @@ function advance(ms) {
   clock = end;
 }
 const scope = {
-  ...undoModule.exports, latestDataRef, undoRef, redoRef, data: initial, // intentionally stale render snapshot
+  ...undoModule.exports, ...geometryModule.exports, latestDataRef, undoRef, redoRef, data: initial, // intentionally stale render snapshot
   key: 'test', loadedPuzzleKey: 'test', requestedCreatorPlaytest: false, editor: false,
   setData: () => {}, upsertPuzzle: async (_, next, options) => { writes.push({ next, sync: options.sync }); },
   setCompletionOpen: () => {}, setPauseMenuOpen: () => {}, isSolved: () => false, puzzleSolution: () => undefined,
@@ -89,6 +91,13 @@ assert.equal(progress().lineEdgeMarks.length,2,'corner toggles off without chang
 assert.deepEqual(progress().lineEdgeMarks.at(-1).point,perimeter);
 api.onLineStroke([{a:{r:0,c:0},b:{r:0,c:1}}], 'center', 'draw'); api.onLineStroke([{a:{r:1,c:0},b:{r:1,c:1}}], 'center', 'draw');
 assert.equal(progress().lines.length, 2);
+const beforeCrossGrid = progress().lines;
+api.onLineStroke([{a:{r:0,c:0},b:{r:0,c:.5}}], 'center', 'erase');
+assert.deepEqual(progress().lines[0].segments, [{a:{r:0,c:.5},b:{r:0,c:1}}]);
+const afterCrossGrid = progress().lines;
+api.undo(); assert.deepEqual(progress().lines, beforeCrossGrid, 'cross-grid erase must undo as one action');
+api.redo(); assert.deepEqual(progress().lines, afterCrossGrid, 'cross-grid erase must redo as one action');
+
 api.setActiveTool('value'); api.setSelection([{r:1,c:1}]);
 for(let i = 0; i < 30; i++) api.applyDigit(String(i % 9 + 1));
 const before = latestDataRef.current, beforeWrites = writes.length;

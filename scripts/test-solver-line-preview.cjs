@@ -156,7 +156,7 @@ const targets=[]; const rendered=progressLines({lines:drawn},entry=>targets.push
 assert.deepEqual(rendered.at(-1).wayPoints,[[.456,.789],[1.789,1.234]],'freehand rendering uses raw coordinates');
 assert.deepEqual(removeProgressLine(drawn,targets.find(t=>t.target.kind==='center'&&t.target.color==='#ff0000').target),[drawn[0],rawStroke]);
 assert.deepEqual(removeProgressLine(drawn,targets.at(-1).target),drawn.slice(0,2),'selecting any freehand segment removes the whole stroke');
-assert.deepEqual(preview.indexSolverLineColors([rawStroke]).center.size,0,'freehand must not participate in snapped erase/double mode');
+assert.deepEqual(preview.indexSolverLineColors([rawStroke]).size,0,'freehand must not participate in snapped erase/double mode');
 console.log('Line settings: all subdivisions, immediate draw/backtrack/erase/double, coalesced unsnapped freehand, per-lane and whole freehand deletion passed');
 
 // Circular hit regions scale with the subdivision and do not force an
@@ -346,3 +346,113 @@ assert.deepEqual(markScene.overlays[0].center,[.5,1]);
 assert.deepEqual(markScene.lines[0].wayPoints,[[-.11,.39],[.11,.61]],'perimeter X must straddle the grid border');
 assert.deepEqual(markScene.lines[2].wayPoints,[[1.89,1.89],[2.11,2.11]],'corner X must be centered on the exact corner');
 console.log('Edge O and boundary X committed renderer geometry passed');
+
+// All snapped sizes share physical line identity, not the endpoint pairs of
+// the grid that happened to be active when the line was first drawn.
+const { editSolverLines, indexSolverLineColors, solverSegmentAction } = load('src/core/solverLineGeometry.ts');
+const black = '#000000', red = '#ff0000', blue = '#0000ff';
+const state = (lines, color = black, double = false) => ({lines, linePaletteColor:color, lineDoubleMode:double});
+const stroke = (kind,color,segments) => ({kind,color,segments});
+const sizeList = [1,2,3,4,6,8];
+const lattice = n => Math.round(n*48)/48;
+const pathSegments = (n,point) => Array.from({length:n},(_,i)=>({a:point(i/n),b:point((i+1)/n)}));
+const reversePath = segments => segments.slice().reverse().map(({a,b})=>({a:b,b:a}));
+const directions = [t=>cell(0,lattice(t)),t=>cell(lattice(t),0),t=>cell(lattice(t),lattice(t)),t=>cell(lattice(t),lattice(1-t))];
+for (const n of sizeList) for (const m of sizeList) for (const point of directions) {
+  const old = [stroke('edge',black,pathSegments(n,point))];
+  const target = reversePath(pathSegments(m,point));
+  const initial = state(old);
+  assert.equal(solverSegmentAction(target[0],'edge',initial,indexSolverLineColors(old)), 'erase');
+  assert.deepEqual(editSolverLines(initial,target,'edge','erase'),[],`${n} → ${m} must erase the complete physical path`);
+  const doubled = editSolverLines(state(old,red,true),target,'edge','draw');
+  const lanes = progressLines({lines:doubled});
+  const byGeometry = new Map();
+  for (const line of doubled) for (const s of line.segments) {
+    const k = JSON.stringify([s.a,s.b].sort((a,b)=>a.r-b.r||a.c-b.c));
+    const colors = byGeometry.get(k) ?? [];
+    colors.push(line.color); byGeometry.set(k,colors);
+  }
+  assert.ok([...byGeometry.values()].every(colors=>colors.length===2&&colors.includes(black)&&colors.includes(red)),`${n} → ${m}: both lanes must share exactly the same geometry`);
+  assert.equal(lanes.length,byGeometry.size*2);
+  // There must be a physical lane offset, not two colors drawn on top of one another.
+  for (let i=0;i<lanes.length;i+=2) {
+    assert.notDeepEqual(lanes[i].wayPoints,lanes[i+1].wayPoints);
+    assert.notEqual(lanes[i].color,lanes[i+1].color);
+  }
+  assert.equal(editSolverLines(state(doubled,red,true),target,'edge','draw'),doubled,'redrawing an already-present color is a no-op in draw mode');
+  const erased = editSolverLines(state(doubled,red,true),pathSegments(n,point),'edge','erase');
+  assert.ok(erased.every(s=>s.color===black));
+  assert.equal(erased.flatMap(s=>s.segments).length,byGeometry.size);
+}
+// Center-node grids of different even/odd sizes can have different origins,
+// yet their diagonal paths still overlap. Check the exact retained lengths.
+const diagonalLength = lines => lines.reduce((sum,line)=>sum+line.segments.reduce((length,s)=>length+Math.abs(s.b.r-s.a.r),0),0);
+for (const n of sizeList) for (const m of sizeList) {
+  const centerPath = size => pathSegments(size,t=>cell(lattice(t+.5/size-.5),lattice(t+.5/size-.5)));
+  const original = [stroke('center',black,centerPath(n))];
+  const target = centerPath(m);
+  const expectedOverlap = 1-Math.abs(.5/n-.5/m);
+  const erased = editSolverLines(state(original),target,'center','erase');
+  assert.ok(Math.abs(diagonalLength(erased)-(1-expectedOverlap))<1e-9,`center ${n} → ${m}: retain only uncovered length`);
+  const doubled = editSolverLines(state(original,red,true),target,'center','draw');
+  assert.ok(Math.abs(diagonalLength(doubled.filter(s=>s.color===black))-1)<1e-9);
+  assert.ok(Math.abs(diagonalLength(doubled.filter(s=>s.color===red))-1)<1e-9);
+  const blackKeys=new Set(doubled.filter(s=>s.color===black).flatMap(s=>s.segments.map(seg=>JSON.stringify(seg))));
+  const paired = doubled.filter(s=>s.color===red).map(s=>({...s,segments:s.segments.filter(seg=>blackKeys.has(JSON.stringify(seg)))}));
+  assert.ok(Math.abs(diagonalLength(paired)-expectedOverlap)<1e-9,`center ${n} → ${m}: exactly the shared path gets a second lane`);
+}
+// Partial overlaps: preserve exactly the uncovered portion, including when a
+// new coarse hop contains both ink and empty space, and when direction reverses.
+const long = stroke('edge',black,[seg(0,0,0,1)]);
+const untouched = stroke('edge',blue,[seg(1,0,1,1),seg(0,1,1,1)]);
+const freehand = {...stroke('center',black,[seg(0,0,0,1)]),freehand:true};
+const partial = state([long,untouched,freehand]);
+assert.deepEqual(editSolverLines(partial,[seg(0,.25,0,.75)],'edge','erase'),[stroke('edge',black,[seg(0,0,0,.25),seg(0,.75,0,1)]),untouched,freehand]);
+const half = state([stroke('edge',black,[seg(0,0,0,.5)])]);
+const coarse = seg(0,0,0,1);
+assert.equal(solverSegmentAction(coarse,'edge',half,indexSolverLineColors(half.lines)),'erase');
+assert.equal(solverSegmentAction(seg(0,1,0,0),'edge',half,indexSolverLineColors(half.lines)),'draw');
+assert.deepEqual(editSolverLines(half,[coarse],'edge','erase'),[]);
+assert.deepEqual(editSolverLines(half,[coarse],'edge','draw'),[half.lines[0],stroke('edge',black,[seg(0,.5,0,1)])]);
+assert.equal(editSolverLines(partial,[seg(0,1,0,2)],'edge','erase'),partial.lines,'endpoint contact is not overlap');
+assert.equal(editSolverLines(partial,[seg(-.5,.5,.5,.5)],'edge','erase'),partial.lines,'a perpendicular crossing is not overlap');
+assert.equal(editSolverLines(partial,[seg(.125,0,.125,1)],'edge','erase'),partial.lines,'nearby parallel ink is not overlap');
+const differentKind = state([stroke('center',black,[seg(0,0,0,1)]),freehand]);
+const edgeOverCenter = [seg(.5,.5,.5,1),seg(.5,1,.5,1.5)];
+assert.deepEqual(editSolverLines(differentKind,edgeOverCenter,'edge','erase'),[freehand]);
+const crossKindDouble = editSolverLines(state(differentKind.lines,red,true),edgeOverCenter,'edge','draw');
+assert.deepEqual(crossKindDouble,[stroke('center',black,[seg(0,0,0,.5),seg(0,.5,0,1)]),freehand,stroke('center',red,[seg(0,0,0,.5),seg(0,.5,0,1)])]);
+assert.equal(progressLines({lines:crossKindDouble}).length,5);
+const centerOverEdge = state([stroke('edge',black,[seg(.5,.5,.5,1.5)])]);
+assert.deepEqual(editSolverLines(centerOverEdge,[seg(0,0,0,1)],'center','erase'),[]);
+const legacyOverlap = state([long,stroke('edge',red,[seg(0,0,0,.5),seg(0,.5,0,1)])],red,true);
+assert.deepEqual(editSolverLines(legacyOverlap,[coarse],'edge','erase'),[long],'previously saved overlapping lengths remain editable');
+const oldFree = state([freehand]);
+assert.equal(editSolverLines(oldFree,[coarse],'edge','erase'),oldFree.lines);
+
+// Exercise the actual pointer preview, cancellation, backtracking, and commit
+// against an existing stroke produced at a different grid size.
+const fineErase = fixture('edge',[long]);
+fineErase.drag.lineGridSize = 2;
+fineErase.api.onPointerMove(fineErase.event(.5,0));
+assert.deepEqual(fineErase.group.children.map(n=>[+n.attrs.x1/64,+n.attrs.x2/64]),[[.5,1]]);
+fineErase.api.onPointerMove(fineErase.event(0,0));
+assert.equal(fineErase.group.children.length,0);
+assert.ok(!fineErase.classes.has('sphenpad-line-preview-active'),'backtracking must reveal the original unsplit saved line');
+fineErase.api.onPointerMove(fineErase.event(.5,0));
+fineErase.api.onPointerUp(fineErase.event(.5,0));
+assert.deepEqual(fineErase.commits,[[[seg(0,0,0,.5)],'edge','erase']]);
+const coarseErase = fixture('edge',[stroke('edge',black,pathSegments(3,directions[0]))]);
+coarseErase.api.onPointerMove(coarseErase.event(1,0));
+assert.equal(coarseErase.group.children.length,0,'coarse pointer gesture erases all covered fine segments immediately');
+coarseErase.api.onPointerUp(coarseErase.event(1,0));
+assert.equal(coarseErase.commits.length,1);
+const fineDouble = fixture('edge',[long],red,true);
+fineDouble.drag.lineGridSize=2;
+fineDouble.api.onPointerMove(fineDouble.event(.5,0));
+const exactCommit = editSolverLines(fineDouble.progress,[seg(0,0,0,.5)],'edge','draw');
+const geometry = lines => lines.map(l=>[...l.wayPoints[0],...l.wayPoints[1],l.color,l.thickness]);
+assert.deepEqual(fineDouble.group.children.map(n=>[+n.attrs.y1/64,+n.attrs.x1/64,+n.attrs.y2/64,+n.attrs.x2/64,n.attrs.stroke,+n.attrs['stroke-width']]),geometry(progressLines({lines:exactCommit})), 'cross-size double preview must exactly match committed geometry');
+fineDouble.api.abortForNavigation();
+assert.equal(fineDouble.commits.length,0);
+console.log('Cross-grid lines: 144 edge and 36 center-grid size combinations, partial and legacy overlaps, double lanes, center/edge coincidence, freehand isolation, and synchronous pointer preview passed');

@@ -3,7 +3,7 @@ import { mapForcedPortraitPoint, readForcedPortraitDirection } from "../app/forc
 import type { CellRC, PuzzleProgress } from "../core/model";
 import { SUDOKUPAD_CELL_SIZE } from "../sudokupad/types/scene";
 import { getCellOutline } from "../sudokupad/render/cellOutline";
-import { indexSolverLineColors, paintSolverLinePreview, solverLinePreviewLines, type LineColorIndex } from "./solverLinePreview";
+import { indexSolverLineColors, paintSolverLinePreview, solverLinePreviewLines, solverSegmentAction, solverSegmentAllowsAction, solverSegmentCanDrawAll, solverSegmentHasInk, type LineColorIndex } from "./solverLinePreview";
 import { fractionalLineNode, fractionalLineHops, normalizeLineGridSize, solverTapTarget } from "./solverLineGrid";
 import { recognizeSolverLineShape } from "./solverLineShape";
 import { progressLines, type SelectableProgressLine } from "../sudokupad/app/progressScene";
@@ -211,7 +211,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
       if (steps && (!dr || !dc || Math.abs(dr) === Math.abs(dc))) {
         const path = Array.from({ length: steps + 1 }, (_, i) => ({ r: Math.round((a.r + Math.sign(dr) * i / size) * 48) / 48, c: Math.round((a.c + Math.sign(dc) * i / size) * 48) / 48 }));
         const segments = path.slice(1).map((p, i) => ({ a: path[i], b: p }));
-        if (!segments.every(segment => segmentAction(segment, kind) === "draw")) return;
+        if (!segments.every(segment => solverSegmentCanDrawAll(segment, kind, current, lineColorIndex(current)))) return;
         drag.path = path; drag.segments = segments; drag.last = path[path.length - 1]; drag.lineAction = "draw"; drag.shapeLocked = "line";
         updateSolverLinePreview(drag);
         return;
@@ -225,7 +225,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     }
     // Curves and rotated rectangles require geometric strokes. Avoid snapping
     // an existing double lane into a single geometric line.
-    if (drag.lineKind && current.lineDoubleMode && drag.segments.some(segment => (lineColorIndex(current)[drag.lineKind!].get(segKey(segment.a, segment.b)) ?? []).length)) return;
+    if (drag.lineKind && current.lineDoubleMode && drag.segments.some(segment => solverSegmentHasInk(segment, drag.lineKind!, lineColorIndex(current)))) return;
     if (shape.points.some(p => p.r < -1e-6 || p.c < -1e-6 || p.r > rows + 1e-6 || p.c > cols + 1e-6)) return;
     drag.shapeLocked = shape.kind === "line" ? "line" : "closed";
     drag.freeLineColor = drag.freeLineColor ?? current.linePaletteColor;
@@ -515,9 +515,7 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
 
   function segmentAction(segment: BoardLineSegment, kind: BoardLineKind): "draw" | "erase" {
     const progress = props.getCurrentProgress?.() ?? props.progress;
-    const colors = lineColorIndex(progress)[kind].get(segKey(segment.a, segment.b)) ?? [];
-    if (colors.includes(progress.linePaletteColor)) return "erase";
-    return colors.length < (progress.lineDoubleMode ? 2 : 1) ? "draw" : "erase";
+    return solverSegmentAction(segment, kind, progress, lineColorIndex(progress));
   }
 
   function pointerGridPoint(clientX: number, clientY: number): { gx: number; gy: number } | null {
@@ -1085,6 +1083,8 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
     if (drag.freeLineColor !== undefined) { extendFreeLine(drag, event); return; }
     if (drag.lineKind) {
       const kind = drag.lineKind;
+      const current = props.getCurrentProgress?.() ?? props.progress;
+      const index = lineColorIndex(current);
       let changed = false;
       // Browsers may combine several touch/pen samples in one pointer event.
       // Sweep each in order, then paint once before returning to the browser.
@@ -1114,9 +1114,8 @@ export function BoardInteractionLayer(props: BoardInteractionLayerProps) {
             }
             drag.path.pop();
           } else {
-            const action = segmentAction({ a: drag.last, b: hop }, kind);
-            if (!drag.lineAction) drag.lineAction = action;
-            if (drag.lineAction === action) {
+            if (!drag.lineAction) drag.lineAction = segmentAction({ a: drag.last, b: hop }, kind);
+            if (solverSegmentAllowsAction({ a: drag.last, b: hop }, kind, current, index, drag.lineAction)) {
               drag.segments.push({ a: drag.last, b: hop });
               changed = true;
             }

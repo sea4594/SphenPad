@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { addPuzzleToFolder, createFolder, getPuzzle, listFolders, listPuzzles, type PuzzleFolder, upsertPuzzle } from "../core/storage";
 import type { CellRC, PersistedPuzzle, PuzzleProgress, LineStroke, PuzzleDefinition } from "../core/model";
+import { editSolverLines } from "../core/solverLineGeometry";
 import { fmtHMS } from "../core/time";
 import { makeInitialProgress } from "../core/scl";
 import { loadFromSudokuPad, SUDOKUPAD_IMPORT_REVISION } from "../core/sudokupad";
@@ -102,17 +103,6 @@ function maybePromoteToInProgress(progress: PuzzleProgress, opts?: { onEdit?: bo
     ...progress,
     status: "in_progress",
   };
-}
-
-function lineKindNamespace(kind: "center" | "edge" | "both"): "center" | "edge" {
-  return kind === "edge" ? "edge" : "center";
-}
-
-function segKeyWithKind(
-  seg: { a: CellRC; b: CellRC; edgeTrack?: "top" | "bottom" | "left" | "right" },
-  kind: "center" | "edge" | "both"
-) {
-  return `${lineKindNamespace(kind)}:${segKey(seg.a, seg.b)}`;
 }
 
 function isPatchLike(p: unknown): p is Patch {
@@ -2118,70 +2108,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
     action: "draw" | "erase"
   ) {
     const data = latestDataRef.current;
-    if (!data || segmentsInput.length < 1) return;
-    const segments = segmentsInput.filter((seg) => {
-      const dr = Math.abs(seg.a.r - seg.b.r);
-      const dc = Math.abs(seg.a.c - seg.b.c);
-      return dr <= 1 && dc <= 1 && dr + dc > 0;
-    });
-    if (!segments.length) return;
-
-    const uniqueByKey = new Map<string, { a: CellRC; b: CellRC; edgeTrack?: "top" | "bottom" | "left" | "right" }>();
-    for (const seg of segments) uniqueByKey.set(segKeyWithKind(seg, resolvedKind), seg);
-    const uniqueSegments = Array.from(uniqueByKey.values());
-    const targetKeys = new Set(uniqueSegments.map((seg) => segKey(seg.a, seg.b)));
-
-    const colorsBySegment = new Map<string, string[]>();
-    for (const stroke of data.progress.lines) {
-      if (stroke.freehand || lineKindNamespace(stroke.kind) !== resolvedKind) continue;
-      for (const seg of stroke.segments) {
-        const key = segKey(seg.a, seg.b);
-        const existing = colorsBySegment.get(key);
-        if (existing) {
-          if (!existing.includes(stroke.color)) existing.push(stroke.color);
-          continue;
-        }
-        colorsBySegment.set(key, [stroke.color]);
-      }
-    }
-
-    if (action === "erase") {
-      const lines = data.progress.lines
-        .map((stroke) => ({
-          ...stroke,
-          segments: !stroke.freehand && lineKindNamespace(stroke.kind) === resolvedKind
-            ? stroke.segments.filter((seg) => {
-                const key = segKey(seg.a, seg.b);
-                if (!targetKeys.has(key)) return true;
-                const segmentColors = colorsBySegment.get(key) ?? [];
-                const removeCurrentColorOnly = segmentColors.includes(data.progress.linePaletteColor);
-                if (removeCurrentColorOnly) return stroke.color !== data.progress.linePaletteColor;
-                return false;
-              })
-            : stroke.segments,
-        }))
-        .filter((stroke) => stroke.segments.length > 0);
-      if (lines.length === data.progress.lines.length && lines.every((stroke, i) => stroke.segments.length === data.progress.lines[i]?.segments.length)) {
-        return;
-      }
-      pushPatch(patchAt(data.progress, ["lines"], lines));
-      return;
-    }
-
-    const maxColors = data.progress.lineDoubleMode ? 2 : 1;
-    const drawable = uniqueSegments.filter((seg) => {
-      const existingColors = colorsBySegment.get(segKey(seg.a, seg.b)) ?? [];
-      if (existingColors.includes(data.progress.linePaletteColor)) return false;
-      return existingColors.length < maxColors;
-    });
-    if (!drawable.length) return;
-
-    const stroke: LineStroke = {
-      kind: resolvedKind,
-      color: data.progress.linePaletteColor,
-      segments: drawable,
-    };
-    pushPatch(patchAt(data.progress, ["lines"], [...data.progress.lines, stroke]));
+    if (!data || !segmentsInput.length) return;
+    const lines = editSolverLines(data.progress, segmentsInput, resolvedKind, action);
+    if (lines !== data.progress.lines) pushPatch(patchAt(data.progress, ["lines"], lines));
   }
 
   useEffect(() => {
