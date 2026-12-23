@@ -15,7 +15,38 @@ type PointerInput = Pick<PointerEvent, "pointerId" | "button" | "clientX" | "cli
   currentTarget: HTMLButtonElement;
 };
 type ClickInput = Pick<MouseEvent, "detail"> & { nativeEvent?: MouseEvent | PointerEvent; pointerType?: string };
-type Gesture = { target: HTMLButtonElement; timer: ReturnType<typeof setTimeout> | null; held: boolean; dragging: boolean; endDrag?: () => void };
+type DragIndicator = { move(x: number, y: number): void; remove(): void };
+type Gesture = { target: HTMLButtonElement; timer: ReturnType<typeof setTimeout> | null; held: boolean; dragging: boolean; endDrag?: () => void; indicator?: DragIndicator };
+
+// Use viewport coordinates for both the source and pointer, including in the
+// rotated portrait layout. The overlay must never intercept a drop target.
+function createDragIndicator(target: HTMLButtonElement, x: number, y: number): DragIndicator | undefined {
+  const stroke = target.closest<HTMLElement>(".mobileControlPanel")?.dataset?.solverDragStroke;
+  if (!stroke) return;
+  const doc = target.ownerDocument;
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(ns, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.setAttribute("data-solver-drag-indicator", "");
+  svg.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:1000;pointer-events:none;";
+  const line = doc.createElementNS(ns, "line");
+  const rect = target.getBoundingClientRect();
+  line.setAttribute("x1", String((rect.left + rect.right) / 2));
+  line.setAttribute("y1", String((rect.top + rect.bottom) / 2));
+  line.setAttribute("stroke", stroke);
+  line.setAttribute("stroke-width", "4");
+  line.setAttribute("stroke-linecap", "round");
+  line.setAttribute("pointer-events", "none");
+  const move = (nextX: number, nextY: number) => {
+    line.setAttribute("x2", String(nextX));
+    line.setAttribute("y2", String(nextY));
+  };
+  move(x, y);
+  svg.appendChild(line);
+  doc.body.appendChild(svg);
+  return { move, remove: () => svg.remove() };
+}
 
 export function createSolverTapHandlers(options: () => SolverTapOptions) {
   const gestures = new Map<number, Gesture>();
@@ -24,6 +55,7 @@ export function createSolverTapHandlers(options: () => SolverTapOptions) {
     if (!gesture) return;
     if (gesture.timer !== null) clearTimeout(gesture.timer);
     gestures.delete(pointerId);
+    gesture.indicator?.remove();
     gesture.endDrag?.();
     return gesture;
   }
@@ -57,7 +89,12 @@ export function createSolverTapHandlers(options: () => SolverTapOptions) {
     },
     onPointerMove(event: PointerInput) {
       const gesture = gestures.get(event.pointerId);
-      if (!gesture || gesture.dragging || inside(event, gesture.target)) return;
+      if (!gesture) return;
+      if (gesture.dragging) {
+        gesture.indicator?.move(event.clientX, event.clientY);
+        return;
+      }
+      if (inside(event, gesture.target)) return;
       const latest = options();
       if (gesture.held || latest.disabled || !latest.onDropSymbol) { clear(event.pointerId); return; }
       // Keep pointer capture on the originating tool. Only the release point
@@ -66,6 +103,7 @@ export function createSolverTapHandlers(options: () => SolverTapOptions) {
       gesture.timer = null;
       gesture.dragging = true;
       gesture.endDrag = latest.onDragEnd;
+      gesture.indicator = createDragIndicator(gesture.target, event.clientX, event.clientY);
       latest.onDragStart?.();
     },
     onPointerUp(event: PointerInput) {

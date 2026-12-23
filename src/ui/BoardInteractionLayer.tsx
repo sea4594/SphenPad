@@ -8,6 +8,7 @@ import { fractionalLineNode, fractionalLineHops, normalizeLineGridSize, solverTa
 import { recognizeSolverLineShape } from "./solverLineShape";
 import { progressLines, type SelectableProgressLine } from "../sudokupad/app/progressScene";
 import type { SelectionColor, SelectionOutlineThickness } from "../app/theme";
+import { selectionStroke } from "./selectionOutline";
 
 export type BoardLineKind = "center" | "edge";
 export type BoardLineSegment = { a: CellRC; b: CellRC; edgeTrack?: "top" | "bottom" | "left" | "right" };
@@ -76,18 +77,6 @@ const GRID_STROKE_WIDTH_PX = 1;
 function keyOf(rc: CellRC): string { return `${rc.r},${rc.c}`; }
 function rcFromKey(key: string): CellRC { const [r, c] = key.split(",").map(Number); return { r, c }; }
 function segKey(a: CellRC, b: CellRC): string { const ak = keyOf(a), bk = keyOf(b); return ak < bk ? `${ak}|${bk}` : `${bk}|${ak}`; }
-
-function selectionStroke(color: SelectionColor): string {
-  // Match SudokuPad's translucent selection-cage treatment while keeping
-  // SphenPad's user-selectable hue.
-  if (color === "green") return "rgba(16,163,77,.7)";
-  if (color === "yellow") return "rgba(214,166,0,.7)";
-  if (color === "orange") return "rgba(230,121,0,.7)";
-  if (color === "red") return "rgba(220,45,55,.7)";
-  if (color === "purple") return "rgba(123,69,217,.7)";
-  if (color === "pink") return "rgba(212,59,130,.7)";
-  return "rgba(46,120,255,.7)";
-}
 
 function parseViewBox(svg: SVGSVGElement | null): ViewBox {
   const vb = svg?.viewBox?.baseVal;

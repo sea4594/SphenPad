@@ -18,6 +18,7 @@ import { checkEnteredAnswers, type AnswerCheckResult } from "../sudokupad/app/an
 import { pencilmarkAutofillPatches, inferAutofillSymbols, parseAutofillSymbols } from "../sudokupad/app/centerAutofill";
 import { Keyboard } from "./Keyboard";
 import { SolverTapButton } from "./SolverTapButton";
+import { selectionStroke } from "./selectionOutline";
 import { LINE_GRID_SIZES, normalizeLineGridSize, isFractionalLineSegment, linePointCells } from "./solverLineGrid";
 import { removeProgressLine, type ProgressLineTarget } from "../sudokupad/app/progressScene";
 import { GridCanvas } from "./GridCanvas";
@@ -527,7 +528,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   const key = decodeURIComponent(puzzleId ?? "");
   const nav = useNavigate();
   const location = useLocation();
-  const { hideTimer, wrongDigitChecker } = useTheme();
+  const { hideTimer, wrongDigitChecker, selectionColor } = useTheme();
   const puzzleOriginState = readPuzzleOriginState(location.state);
   const requestedCreatorPlaytest = new URLSearchParams(location.search).get("creatorPlaytest") === "1";
 
@@ -2693,7 +2694,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
               <div className="puzzleRules">{meta?.rules || "No puzzle description provided."}</div>
             </div>
 
-            <div className="card controlStack mobileControlPanel">
+            <div className="card controlStack mobileControlPanel" data-solver-drag-stroke={selectionStroke(selectionColor)}>
               <button
                 className="btn panelBtn panelUndo"
                 onPointerDown={(event) => { if (event.button === 0) startHoldRepeat("undo"); }}

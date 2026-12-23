@@ -45,7 +45,7 @@ expect(rendererCss.includes("filter: var(--sphenpad-outline-filter);"), "outline
 expect(interaction.includes("GRID_STROKE_WIDTH_PX / 2 + selectionStrokeWidth / 2") && interaction.includes("vectorEffect=\"non-scaling-stroke\""), "selection stroke must sit fully inside the grid border at screen-pixel thickness");
 expect(interaction.includes('"extra-thin": 3.3') && interaction.includes('"extra-thick": 11.25') && interaction.includes("strokeWidth={selectionStrokeWidth}"), "selection outline thickness choices must span extra-thin through the enlarged extra-thick value");
 expect(interaction.includes('strokeLinejoin="miter"') && interaction.includes('strokeLinecap="butt"'), "selection perimeter exterior corners must be square rather than rounded");
-expect(interaction.includes("rgba(46,120,255,.7)"), "selection perimeter must use SudokuPad-style transparency");
+expect(interaction.includes("selectionStroke(props.selectionColor)") && (await read("src/ui/selectionOutline.ts")).includes("rgba(46,120,255,.7)"), "selection perimeter must use SudokuPad-style transparency");
 expect(interaction.includes("const LINE_NODE_RADIUS = 0.5") && interaction.includes("function centerLineHopsFromPointer") && interaction.includes("samplesPerCell ?? 24") && interaction.includes("function edgeLineHopsFromPointer"), "pre-Phase-1 circular-node sampled drag tracking is missing");
 expect(rendererCss.includes('[data-sphenpad-fog-root="cover"] { fill:#afafaf; }'), "light-mode fog cover must use SudokuPad gray #afafaf");
 expect(fog.includes('fogEdge.dataset.sphenpadFogEdge = "true"'), "scoped fog edge styling marker missing");

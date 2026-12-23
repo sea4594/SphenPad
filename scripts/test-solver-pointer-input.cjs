@@ -135,3 +135,54 @@ assert.match(board,/const onSolverControlInput = \(\) => \{\s*tapRef\.current = 
 assert.match(board,/if \(drag\?\.selectionSet && !drag\.longPressTriggered\)/);
 assert.match(board,/drag\.pointerId !== undefined && drag\.pointerId !== event\.pointerId/);
 console.log('Solver pointer input: 120 rapid taps without clicks, late clicks, immediate post-hold taps, overlapping pointers, cancellation and accessible activation passed');
+
+// Visual feedback is per pointer, begins only when a symbol drag begins,
+// and must neither block hit testing nor survive any gesture termination.
+const outlineModule = {};
+new Function('exports', ts.transpileModule(read('src/ui/selectionOutline.ts'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText)(outlineModule);
+const { selectionStroke } = outlineModule;
+const overlays = new Set();
+const createElement = (tag) => ({tag, attributes: {}, children: [], style: {},
+  setAttribute(name,value) { this.attributes[name] = value; },
+  appendChild(child) { this.children.push(child); },
+  remove() { overlays.delete(this); }
+});
+const visualPanel = { dataset: {}, contains: (candidate) => candidate === key };
+const visualTarget = {...target, closest: () => visualPanel, ownerDocument: {
+  createElementNS: (_,tag) => createElement(tag), body: {appendChild: (node) => overlays.add(node)},
+  elementFromPoint: () => hit && ({closest: () => hit})
+}};
+const visualEvent = (id = 1, x = 25, y = 25) => event(id,{currentTarget: visualTarget,clientX:x,clientY:y});
+let visualTaps=0, visualHolds=0, visualDrops=0;
+const visual = createSolverTapHandlers(() => ({onTap:()=>visualTaps++,onHold:()=>visualHolds++,holdMs:500,onDropSymbol:()=>visualDrops++}));
+const oneOverlay = () => { assert.equal(overlays.size,1); return [...overlays][0]; };
+for (const [color,rgba] of Object.entries({blue:'rgba(46,120,255,.7)',green:'rgba(16,163,77,.7)',yellow:'rgba(214,166,0,.7)',orange:'rgba(230,121,0,.7)',red:'rgba(220,45,55,.7)',purple:'rgba(123,69,217,.7)',pink:'rgba(212,59,130,.7)'})) {
+  assert.equal(selectionStroke(color),rgba);
+  visualPanel.dataset.solverDragStroke=selectionStroke(color);
+  hit=key;
+  visual.onPointerDown(visualEvent()); visual.onPointerMove(visualEvent(1,35,30)); assert.equal(overlays.size,0);
+  visual.onPointerMove(visualEvent(1,80,100));
+  const svg=oneOverlay(), line=svg.children[0];
+  assert.equal(svg.tag,'svg'); assert.match(svg.style.cssText,/pointer-events:none/); assert.equal(svg.attributes['aria-hidden'],'true');
+  assert.deepEqual([line.attributes.x1,line.attributes.y1,line.attributes.x2,line.attributes.y2],['25','25','80','100']);
+  assert.equal(line.attributes.stroke,rgba); assert.equal(line.attributes['pointer-events'],'none');
+  visual.onPointerMove(visualEvent(1,90,120)); assert.equal(oneOverlay(),svg);
+  assert.deepEqual([line.attributes.x2,line.attributes.y2],['90','120']);
+  visual.onPointerMove(visualEvent(1,20,20)); assert.equal(oneOverlay(),svg); assert.equal(line.attributes.x2,'20');
+  visual.onPointerUp(visualEvent(1,80,100)); assert.equal(overlays.size,0);
+}
+assert.equal(visualDrops,7);
+visual.onPointerDown(visualEvent()); visual.onPointerUp(visualEvent()); assert.equal(visualTaps,1); assert.equal(overlays.size,0);
+visual.onPointerDown(visualEvent()); advance(500); visual.onPointerMove(visualEvent(1,80,100)); visual.onPointerUp(visualEvent(1,80,100)); assert.equal(visualHolds,1); assert.equal(overlays.size,0); assert.equal(visualDrops,7);
+for (const terminate of ['onPointerCancel','onLostPointerCapture','cancelAll','onPointerUp']) {
+  visual.onPointerDown(visualEvent()); visual.onPointerMove(visualEvent(1,80,100)); oneOverlay(); hit=null;
+  visual[terminate](visualEvent(1,80,100)); assert.equal(overlays.size,0);
+}
+assert.equal(visualDrops,7);
+visual.onPointerDown(visualEvent(1)); visual.onPointerMove(visualEvent(1,80,100)); const first=oneOverlay();
+visual.onPointerDown(visualEvent(2)); visual.onPointerMove(visualEvent(2,70,90)); assert.equal(overlays.size,2);
+visual.onPointerCancel(visualEvent(2)); assert.equal(oneOverlay(),first); visual.cancelAll(); assert.equal(overlays.size,0);
+assert.equal(timers.size,0);
+assert.match(page,/data-solver-drag-stroke=\{selectionStroke\(selectionColor\)\}/);
+assert.match(board,/selectionStroke\(props\.selectionColor\)/);
+console.log('Solver drag indicator: exact selection colors, live endpoints, all cancellation paths, and overlapping pointers passed');
