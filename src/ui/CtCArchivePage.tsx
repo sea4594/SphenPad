@@ -1245,14 +1245,18 @@ export function CtCArchivePage(props: { active?: boolean }) {
     const now = Date.now();
     const nextProgress = existing?.progress ?? makeInitialProgress(importedDef);
 
-    await upsertPuzzle(key, {
+    const saved = {
       def: importedDef,
       progress: nextProgress,
       undo: existing?.undo ?? [],
       redo: existing?.redo ?? [],
       updatedAt: now,
       createdAt: existing?.createdAt ?? now,
-    });
+    };
+    await upsertPuzzle(key, saved);
+    // Refresh the same library snapshot used by the folder dialog and card
+    // indicators immediately after a successful import, including bulk imports.
+    setFolderPuzzleRows((prev) => [{ key, ...saved }, ...prev.filter((row) => row.key !== key)]);
 
     setCompletedKeys((prev) => {
       const next = new Set(prev);
@@ -1284,9 +1288,12 @@ export function CtCArchivePage(props: { active?: boolean }) {
     await waitForNextFrame();
 
     try {
-      const imported = await importArchiveEntry(entry);
+      // Open an existing puzzle directly: no cache download, reimport or
+      // progress write. Recheck storage in case the library snapshot is stale.
+      const existing = entry.sourceKey ? await getPuzzle(entry.sourceKey) : undefined;
+      const key = existing ? entry.sourceKey : (await importArchiveEntry(entry)).key;
       const scrollY = readCurrentScrollPosition();
-      nav(`/p/${encodeURIComponent(imported.key)}`, {
+      nav(`/p/${encodeURIComponent(key)}`, {
         state: withPuzzleOriginState(location.state, {
           version: 1,
           page: "archive",
@@ -1781,6 +1788,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
             <div className="menuPuzzleList" ref={archiveListRef}>
               {visibleRows.map((entry) => {
                 const solved = entry.sourceKey ? completedKeys.has(entry.sourceKey) : false;
+                const imported = Boolean(entry.sourceKey && folderPuzzleByKey.has(entry.sourceKey));
                 const display = (value: string) => clean(value) || "~";
                 const previewDef = previewedPuzzles.get(entry.previewKey);
                 const constraints = entry.constraintTypes.length ? entry.constraintTypes
@@ -1791,7 +1799,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
                 return (
                   <div
                     key={entry.id}
-                    className="card archiveEntryCard"
+                    className={"card archiveEntryCard" + (imported ? " archiveEntryImported" : "")}
                     data-archive-entry-id={entry.id}
                   >
                     <div className="archiveEntryHead">
@@ -1910,8 +1918,8 @@ export function CtCArchivePage(props: { active?: boolean }) {
                           )}
                         </button>
 
-                        <div className="archiveImportActions">
-                          <button
+                        <div className={"archiveImportActions" + (imported ? " archiveImportedActions" : "")}>
+                          {!imported ? <button
                             className="btn primary archiveImportBtn archiveActionHalf"
                             disabled={importingId === entry.id || importingId === `${entry.id}:play` || !!importAllBusy}
                             onClick={(e) => {
@@ -1923,7 +1931,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
                             type="button"
                           >
                             <IconImport />
-                          </button>
+                          </button> : null}
                           <button
                             className="btn primary archiveImportBtn archiveActionHalf"
                             disabled={importingId === entry.id || importingId === `${entry.id}:play` || !!importAllBusy}
@@ -1931,14 +1939,14 @@ export function CtCArchivePage(props: { active?: boolean }) {
                               e.stopPropagation();
                               void onImportAndPlay(entry);
                             }}
-                            aria-label="Import and play puzzle"
-                            title="Import and Play"
+                            aria-label={imported ? "Play puzzle" : "Import and play puzzle"}
+                            title={imported ? "Play" : "Import and Play"}
                             type="button"
                           >
-                            <span className="archiveDualIcon" aria-hidden="true">
+                            {imported ? <IconPlay /> : <span className="archiveDualIcon" aria-hidden="true">
                               <IconImport />
                               <IconPlay />
-                            </span>
+                            </span>}
                           </button>
                         </div>
                       </div>
@@ -2004,7 +2012,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
                 }}
                 type="button"
               >
-                Import and Play
+                {folderPuzzleByKey.has(rulesDialogEntry.sourceKey) ? "Play" : "Import and Play"}
               </button>
               <button
                 className="btn"

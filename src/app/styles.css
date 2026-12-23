@@ -2230,6 +2230,11 @@ input.url {
   gap: 10px;
 }
 
+.archiveEntryCard.archiveEntryImported {
+  outline: 2px solid #16a34a;
+  outline-offset: -2px;
+}
+
 .archiveEntryHead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2351,6 +2356,10 @@ input.url {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+
+.archiveImportActions.archiveImportedActions {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .archiveActionHalf {
@@ -3957,10 +3966,10 @@ html[data-mode="dark"][data-white-background="false"] .puzzleShell:not(.creatorE
 }
 
 /* Native SudokuPad SVG board introduced by the importer/renderer replacement. */
-/* In portrait, stretch the board's entire grid row down to the controls before
-   bottom-aligning the actual SVG; otherwise .boardColumn's default start
-   alignment leaves unused space beneath even a bottom-aligned board surface.
-   This applies with and without video, for phones and portrait tablets only. */
+/* In portrait, keep the fitted board centered vertically whenever possible,
+   but leave at most 24 CSS pixels (a quarter CSS inch) above the controls.
+   The second grid track reserves only unused space; it never shrinks the SVG.
+   Both SVG layers occupy the first track and remain aligned. */
 .puzzleShell:not(.creatorEditorShell).videoModeMobilePortrait .boardColumn {
   grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
@@ -3971,6 +3980,15 @@ html[data-mode="dark"][data-white-background="false"] .puzzleShell:not(.creatorE
 }
 .puzzleShell:not(.creatorEditorShell).videoModeMobilePortrait .boardSurface:not(.preview) {
   place-items: end center;
+  --solver-board-bottom-gap: 24px;
+  grid-template-rows: minmax(0, 1fr) min(var(--solver-board-bottom-gap), max(0px, calc((100% - var(--sphenpad-board-fit-height, 100%)) / 2)));
+}
+/* Account for the control resize handle and the portrait tablet row gaps. */
+.puzzleShell:not(.creatorEditorShell).videoModeMobilePortrait.videoLayoutOn .boardSurface:not(.preview) {
+  --solver-board-bottom-gap: 14px;
+}
+.puzzleShell:not(.creatorEditorShell).layoutTabletPortrait.videoModeMobilePortrait.videoLayoutOn .boardSurface:not(.preview) {
+  --solver-board-bottom-gap: 2px;
 }
 /* Tablet portrait inherits a 6px grid gap; remove it when there is no video
    so the puzzle's available area meets the top of the controls. */

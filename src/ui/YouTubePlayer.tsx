@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { videoResumeStart } from "./videoResume";
 
 type YouTubePlayerProps = {
   videoId: string;
@@ -19,7 +20,7 @@ declare global {
           playerVars?: Record<string, string | number>;
           events?: {
             onReady?: () => void;
-            onStateChange?: () => void;
+            onStateChange?: (event: { data: number }) => void;
             onError?: () => void;
           };
         }
@@ -88,10 +89,11 @@ export function YouTubePlayer(props: YouTubePlayerProps) {
     seekTo?: (seconds: number, allowSeekAhead?: boolean) => void;
     destroy?: () => void;
   } | null>(null);
+  const hasPlayedRef = useRef(false);
   const progressTimerRef = useRef<number | null>(null);
   const readyTimerRef = useRef<number | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
-  const [roundedStart] = useState(() => Math.max(0, Math.floor(startSeconds)));
+  const [roundedStart] = useState(() => videoResumeStart(startSeconds));
 
   useEffect(() => {
     onProgressRef.current = onProgress;
@@ -109,7 +111,7 @@ export function YouTubePlayer(props: YouTubePlayerProps) {
     // Closing the panel must pause rather than destroy/reload the same player.
     // Do this even while the iframe is hidden; reopen at its existing position.
     const seconds = playerRef.current?.getCurrentTime?.();
-    if (Number.isFinite(seconds)) onProgressRef.current(Math.max(0, seconds as number));
+    if (hasPlayedRef.current && Number.isFinite(seconds)) onProgressRef.current(seconds as number);
     try { playerRef.current?.pauseVideo?.(); } catch { /* player may be unloading */ }
     try {
       fallbackIframeRef.current?.contentWindow?.postMessage(
@@ -120,11 +122,12 @@ export function YouTubePlayer(props: YouTubePlayerProps) {
   }, [active]);
 
   useEffect(() => {
+    hasPlayedRef.current = false;
     const reportProgress = () => {
-      if (!activeRef.current) return;
+      if (!activeRef.current || !hasPlayedRef.current) return;
       const seconds = playerRef.current?.getCurrentTime?.();
       if (!Number.isFinite(seconds)) return;
-      onProgressRef.current(Math.max(0, seconds as number));
+      onProgressRef.current(seconds as number);
     };
 
     let cancelled = false;
@@ -171,9 +174,14 @@ export function YouTubePlayer(props: YouTubePlayerProps) {
               if (readyTimerRef.current !== null) { window.clearTimeout(readyTimerRef.current); readyTimerRef.current = null; }
               if (roundedStart > 0) player.seekTo?.(roundedStart, true);
               if (!activeRef.current) player.pauseVideo?.();
+            },
+            onStateChange: (event) => {
+              if (cancelled) return;
+              // Loading/cueing can report zero before the saved seek settles.
+              // Never replace a resume position until playback really starts.
+              if (event.data === 1) hasPlayedRef.current = true;
               reportProgress();
             },
-            onStateChange: reportProgress,
             onError: fallBack,
           },
         });
@@ -201,7 +209,7 @@ export function YouTubePlayer(props: YouTubePlayerProps) {
         readyTimerRef.current = null;
       }
       const seconds = playerRef.current?.getCurrentTime?.();
-      if (Number.isFinite(seconds)) onProgressRef.current(Math.max(0, seconds as number));
+      if (hasPlayedRef.current && Number.isFinite(seconds)) onProgressRef.current(seconds as number);
       try {
         playerRef.current?.destroy?.();
       } catch {

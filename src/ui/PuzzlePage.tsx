@@ -25,6 +25,7 @@ import { CenterLineMarkSizeControl } from "./CenterLineMarkSizeControl";
 import { normalizeCenterLineMarkSize } from "../core/centerLineMarkSize";
 import { AfterFirstPaint } from "./AfterFirstPaint";
 import { YouTubePlayer } from "./YouTubePlayer";
+import { videoResumeStart } from "./videoResume";
 import {
   IconCheck,
   IconFolder,
@@ -2446,11 +2447,12 @@ export function PuzzlePage(props: { editor?: boolean }) {
     </div>
   );
 
+  const videoPuzzleId = data.def.id;
   const handleVideoProgress = (seconds: number) => {
     const data = latestDataRef.current;
-    if (!data) return;
-    const rounded = Math.max(0, Math.floor(seconds));
-    const current = Math.max(0, Math.floor(data.progress.videoResumeSeconds ?? 0));
+    if (!data || data.def.id !== videoPuzzleId || !Number.isFinite(seconds)) return;
+    const rounded = videoResumeStart(seconds);
+    const current = videoResumeStart(data.progress.videoResumeSeconds);
     if (Math.abs(rounded - current) < 1) return;
     const next: PersistedPuzzle = {
       ...data,
@@ -2468,9 +2470,10 @@ export function PuzzlePage(props: { editor?: boolean }) {
       <div className="puzzleVideoFrame">
         {youtubeVideoId ? (
           <YouTubePlayer
+            key={`${key}:${youtubeVideoId}`}
             videoId={youtubeVideoId}
             active={videoPlayerOpen}
-            startSeconds={data.progress.videoResumeSeconds ?? 0}
+            startSeconds={videoResumeStart(data.progress.videoResumeSeconds)}
             onProgress={handleVideoProgress}
           />
         ) : null}
