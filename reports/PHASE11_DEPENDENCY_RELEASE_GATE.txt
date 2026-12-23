@@ -1,10 +1,10 @@
-Phase 11 dependency-backed release gate — 2026-12-23T22:31:51Z
+Phase 11 dependency-backed release gate — 2026-12-23T23:11:00Z
 Node: v20.20.2
 npm: 10.8.2
 
 [1/11] Clean dependency install
 
-added 274 packages, and audited 275 packages in 5s
+added 274 packages, and audited 275 packages in 6s
 
 51 packages are looking for funding
   run `npm fund` for details
@@ -72,16 +72,16 @@ dist/index.html                                2.05 kB │ gzip:   0.88 kB
 dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
 dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
 dist/assets/index-BnF1-T8A.css               101.35 kB │ gzip:  17.28 kB
-dist/assets/persistence-CjcJpaJs.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-2AzQrl4Y.js      6.16 kB │ gzip:   2.20 kB
-dist/assets/PuzzleEditorPage-B8FQVtlQ.js     173.54 kB │ gzip:  49.86 kB
-dist/assets/index-Cz5Hd2s7.js              1,253.89 kB │ gzip: 384.16 kB
+dist/assets/persistence-BfoIRZGv.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-qL1MlLmP.js      6.16 kB │ gzip:   2.21 kB
+dist/assets/PuzzleEditorPage-Z37GrNo1.js     173.54 kB │ gzip:  49.86 kB
+dist/assets/index-Bg7Fs4hh.js              1,255.15 kB │ gzip: 384.50 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 5.11s
+✓ built in 5.36s
 [5/11] Complete Phase 11 creator regression matrix
 
 > sphenpad@0.0.0 test-creator-phase11
@@ -241,6 +241,6 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > node scripts/write-phase11-release-hashes.mjs
 
 Phase 11 release hash manifest: PASS (10816 production inputs, 28 creator tests, 10655 built files)
-releaseContentSha256=465b7fc0098a587d14ca702d027baf1afb1157940400a8ea84885a4805d50c44
+releaseContentSha256=e03d3ab2fc4b42512a3d1fd7d33789897dcadac0ebe0e080829f2f04ad94786e
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

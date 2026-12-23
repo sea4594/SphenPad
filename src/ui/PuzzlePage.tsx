@@ -52,6 +52,7 @@ import { highlightPalettePages, linePalette, sortHighlightColors } from "./toolP
 import { onStorageRefreshNeeded } from "../core/syncSignal";
 
 import { puzzleConstraintLabels, puzzleSolution } from "../sudokupad/app/definitionSelectors";
+import { getSudokuPadLitCells } from "../sudokupad/fog/fogState";
 import { freshCreatorPlaytestData } from "../sudokupad/creator/playtest";
 
 const AUTO_IN_PROGRESS_MILLIS = 30_000;
@@ -557,6 +558,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   const [portraitControlsHeight, setPortraitControlsHeight] = useState<number | null>(null);
   const [selectiveEraseMode, setSelectiveEraseModeState] = useState(false);
   const [lineSettingsOpen, setLineSettingsOpen] = useState(false);
+  // Pencilmark and multiselect drags share the temporary symbol keypad.
   const [pencilmarkDrags, setPencilmarkDrags] = useState(0);
   const selectiveEraseModeRef = useRef(false);
   const [sideVideoWidth, setSideVideoWidth] = useState<number | null>(null);
@@ -1944,6 +1946,52 @@ export function PuzzlePage(props: { editor?: boolean }) {
     setSelection(nextSelection);
   }
 
+  function selectAllNumberForms(target: string) {
+    const current = latestDataRef.current;
+    if (!current || current.progress.paused || current.progress.status === "complete" || selectiveEraseModeRef.current) return;
+    const { progress, def } = current;
+    const scene = def.scene;
+    // Match the board's current fog state, not its solution or hidden clues.
+    const lit = scene?.fog ? new Set(getSudokuPadLitCells({
+      ...scene,
+      cells: scene.cells.map((row, r) => row.map((cell, c) => ({
+        ...cell, value: progress.cells[r]?.[c]?.value ?? cell.value,
+      }))),
+    }).map(([r, c]) => rcKey({ r, c }))) : undefined;
+    const matches: CellRC[] = [];
+    for (let r = 0; r < progress.cells.length; r++) {
+      for (let c = 0; c < progress.cells[r].length; c++) {
+        const cell = progress.cells[r][c];
+        const authored = scene?.cells[r]?.[c];
+        const revealed = !lit || lit.has(rcKey({ r, c }));
+        const given = cell.given ?? authored?.given;
+        const value = cell.value ?? authored?.value;
+        // Match displayed digits first; notes underneath a digit are not visible.
+        // A mirrored hidden given must never be exposed by a selection gesture.
+        const digit = revealed && given ? given : !revealed && given === value ? undefined : value;
+        if (digit) {
+          if (digit === target) matches.push({ r, c });
+          continue;
+        }
+        if (given) continue;
+        const center = cell.notes.center.size ? cell.notes.center : revealed ? (authored?.candidates ?? authored?.givenCentremarks ?? []) : [];
+        const corner = cell.notes.corner.size ? cell.notes.corner : revealed ? (authored?.pencilmarks ?? authored?.givenCornermarks ?? []) : [];
+        if ([...center, ...corner].includes(target)) matches.push({ r, c });
+      }
+    }
+    // A drop always selects the matching group, independent of the toggle's
+    // current state. Use the same visible/stored selection path as line holds.
+    if (progress.activeTool === "line") {
+      if (sameSelection(progress.selection, matches) && sameSelection(progress.storedSelectionWhenLineTool ?? [], matches)) return;
+      applySessionPatches([
+        patchAt(progress, ["selection"], matches),
+        patchAt(progress, ["storedSelectionWhenLineTool"], matches),
+      ]);
+    } else {
+      setSelection(matches);
+    }
+  }
+
   function clearLineToolSelection() {
     const data = latestDataRef.current;
     if (!data || data.progress.activeTool !== "line" || !data.progress.selection.length) return;
@@ -2101,6 +2149,7 @@ export function PuzzlePage(props: { editor?: boolean }) {
   function onDeleteLine(target: ProgressLineTarget | null) {
     const current = latestDataRef.current;
     if (!current || !selectiveEraseModeRef.current || current.progress.activeTool !== "line") return;
+    clearLineToolSelection();
     if (!target) { setSelectiveEraseMode(false); return; }
     const lines = removeProgressLine(current.progress.lines, target);
     if (lines !== current.progress.lines) pushPatch(patchAt(current.progress, ["lines"], lines));
@@ -2618,8 +2667,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
                 onSelection={setSelection}
                 onNonCellPointerDown={() => {
                   const data = latestDataRef.current;
-                  if (!data || data.progress.activeTool === "line" || data.progress.selection.length === 0) return;
-                  setSelection([]);
+                  if (!data || data.progress.selection.length === 0) return;
+                  if (data.progress.activeTool === "line") clearLineToolSelection();
+                  else setSelection([]);
                 }}
                 onLineStroke={onLineStroke}
                 onFreeLine={onFreeLine}
@@ -2672,8 +2722,11 @@ export function PuzzlePage(props: { editor?: boolean }) {
                 className={"btn panelBtn panelSelectToggle" + (data.progress.multiSelect ? " primary" : "")}
                 onTap={toggleSelectionMode}
                 onHold={selectAllCells}
+                onDragStart={() => setPencilmarkDrags((count) => count + 1)}
+                onDragEnd={() => setPencilmarkDrags((count) => Math.max(0, count - 1))}
+                onDropSymbol={!editor && !selectiveEraseMode && !data.progress.paused && data.progress.status !== "complete" ? selectAllNumberForms : undefined}
                 holdMs={500}
-                title={`${data.progress.multiSelect ? "Multi-touch selection enabled" : "Single-touch selection enabled"}; hold to select all cells`}
+                title={`${data.progress.multiSelect ? "Multi-touch selection enabled" : "Single-touch selection enabled"}; hold to select all cells; drag to a number to select every matching cell`}
               >
                 <IconSelectMode multi={data.progress.multiSelect} />
               </SolverTapButton>

@@ -124,7 +124,7 @@ assert.equal((page.match(/\bsolverPointerInput\b/g) || []).length, 3, 'number, h
 assert.match(keyboard,/props\.solverPointerInput \? SolverKey : Key/);
 assert.match(keyboard,/props\.solverPointerInput \? SolverColorKey : ColorKey/);
 assert.match(page,/onHold=\{selectAllCells\}/);
-assert.equal((page.match(/onDragStart=\{\(\) => setPencilmarkDrags/g) || []).length, 2);
+assert.equal((page.match(/onDragStart=\{\(\) => setPencilmarkDrags/g) || []).length, 3, 'both pencilmark tools and multiselect support symbol drags');
 assert.doesNotMatch(page,/onDragStart=\{[^}]*setActiveTool/);
 assert.match(page,/pencilmarkDrags > 0 \|\| data\.progress\.activeTool === "value"/);
 assert.match(page,/pencilmarkDrags === 0 && data\.progress\.activeTool === "highlight"/);
