@@ -93,15 +93,18 @@ export function YouTubePlayer(props: YouTubePlayerProps) {
   const progressTimerRef = useRef<number | null>(null);
   const readyTimerRef = useRef<number | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
-  const [roundedStart] = useState(() => videoResumeStart(startSeconds));
+  const [resumeStart] = useState(() => videoResumeStart(startSeconds));
+  // Embed parameters accept whole seconds; the ready-time API seek below
+  // requests the fractional position instead.
+  const embedStart = Math.max(1, Math.floor(resumeStart));
 
   useEffect(() => {
     onProgressRef.current = onProgress;
   }, [onProgress]);
 
   const fallbackSrc = useMemo(
-    () => `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=0&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&start=${roundedStart}`,
-    [roundedStart, videoId]
+    () => `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=0&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&start=${embedStart}`,
+    [embedStart, videoId]
   );
 
   useEffect(() => {
@@ -166,13 +169,13 @@ export function YouTubePlayer(props: YouTubePlayerProps) {
             rel: 0,
             modestbranding: 1,
             enablejsapi: 1,
-            start: roundedStart,
+            start: embedStart,
             origin: window.location.origin,
           },
           events: {
             onReady: () => {
               if (readyTimerRef.current !== null) { window.clearTimeout(readyTimerRef.current); readyTimerRef.current = null; }
-              if (roundedStart > 0) player.seekTo?.(roundedStart, true);
+              if (resumeStart > 0) player.seekTo?.(resumeStart, true);
               if (!activeRef.current) player.pauseVideo?.();
             },
             onStateChange: (event) => {
@@ -217,7 +220,7 @@ export function YouTubePlayer(props: YouTubePlayerProps) {
       }
       playerRef.current = null;
     };
-  }, [roundedStart, videoId]);
+  }, [embedStart, resumeStart, videoId]);
 
   if (fallbackMode) {
     return <iframe ref={fallbackIframeRef} src={fallbackSrc} title="Puzzle video" loading="eager" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />;

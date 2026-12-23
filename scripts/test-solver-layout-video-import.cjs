@@ -6,12 +6,14 @@ const compiled = ts.transpileModule(read('src/ui/videoResume.ts'), { compilerOpt
 const mod = { exports: {} };
 new Function('exports', 'module', compiled)(mod.exports, mod);
 const { videoResumeStart } = mod.exports;
-for (const seconds of [undefined, NaN, Infinity, -3, 0, 0.5, 1]) assert.equal(videoResumeStart(seconds), 1);
-for (const seconds of [2, 42, 1234, 137.9]) assert.equal(videoResumeStart(seconds), Math.floor(seconds));
+for (const seconds of [undefined, NaN, Infinity, -3, 0, 0.01, 0.1, 0.5, 0.99]) assert.equal(videoResumeStart(seconds), 0.1);
+for (const seconds of [1, 1.5, 2, 42, 1234, 137.9]) assert.equal(videoResumeStart(seconds), Math.floor(seconds));
 const player = read('src/ui/YouTubePlayer.tsx');
 assert.match(player, /useState\(\(\) => videoResumeStart\(startSeconds\)\)/);
-assert.match(player, /start: roundedStart/);
-assert.match(player, /&start=\$\{roundedStart\}/);
+assert.match(player, /const embedStart = Math\.max\(1, Math\.floor\(resumeStart\)\)/);
+assert.match(player, /start: embedStart/);
+assert.match(player, /player\.seekTo\?\.\(resumeStart, true\)/);
+assert.match(player, /&start=\$\{embedStart\}/);
 assert.match(player, /if \(!activeRef\.current \|\| !hasPlayedRef\.current\) return/);
 assert.match(player, /if \(event\.data === 1\) hasPlayedRef\.current = true/);
 const page = read('src/ui/PuzzlePage.tsx');
@@ -25,7 +27,7 @@ assert.match(archive, /const existing = entry\.sourceKey \? await getPuzzle\(ent
 assert.match(archive, /\{!imported \? <button/);
 assert.match(archive, /\{imported \? <IconPlay \/> : <span/);
 const css = read('src/app/styles.css');
-assert.match(css, /\.archiveEntryCard\.archiveEntryImported\s*\{\s*outline: 2px solid #16a34a/);
+assert.match(css, /\.archiveEntryCard\.archiveEntryImported\s*\{\s*outline: 3px solid #16a34a;\s*outline-offset: -3px/);
 assert.match(css, /\.archiveImportActions\.archiveImportedActions\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
 assert.match(css, /\.puzzleShell:not\(\.creatorEditorShell\)\.videoModeMobilePortrait \.boardSurface:not\(\.preview\)\s*\{[\s\S]*?--solver-board-bottom-gap: 24px;\s*grid-template-rows: minmax\(0, 1fr\) min\(var\(--solver-board-bottom-gap\), max\(0px, calc\(\(100% - var\(--sphenpad-board-fit-height, 100%\)\) \/ 2\)\)\)/);
 console.log('Video resume defaults, playback guard, imported-card actions and portrait layout wiring passed.');

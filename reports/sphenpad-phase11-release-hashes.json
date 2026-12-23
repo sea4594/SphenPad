@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T22:00:41.123Z",
+  "generatedAt": "2026-12-23T22:32:33.494Z",
   "phase": "11L",
   "target": "SphenPad Phase 11 / SudokuMaker creator parity on pinned SudokuPad 0.612.0",
   "productionInputs": [
@@ -53291,7 +53291,7 @@
     {
       "path": "src/app/styles.css",
       "bytes": 107671,
-      "sha256": "90b1c42eff664899acc2b8094e12a7531537ac69be90aa18cf0466950ac8ff66"
+      "sha256": "77340324e0af2140f6f29d7c294b22fff653c46f5b4207d0a543a3feef0eea01"
     },
     {
       "path": "src/app/theme.tsx",
@@ -54050,13 +54050,13 @@
     },
     {
       "path": "src/ui/videoResume.ts",
-      "bytes": 331,
-      "sha256": "9703c82f4d2353aee6e06e542e8cd68541efc7e713214606813aee6a0af822bc"
+      "bytes": 339,
+      "sha256": "c69e2bea5681d4c6306d845913e7bc8468b6212e272107da20f8fa44d52182f9"
     },
     {
       "path": "src/ui/YouTubePlayer.tsx",
-      "bytes": 8204,
-      "sha256": "bcf7becb92a31931f253bb87c24f3b10d093504443bad151c54995daa23d0b85"
+      "bytes": 8386,
+      "sha256": "52f628d943f7e62337cebb90c28f03715d4a9926445583df306c2c12442fef48"
     },
     {
       "path": "src/vite-env.d.ts",
@@ -76263,29 +76263,29 @@
       "sha256": "f8dbf9111d794ac8b38cad9ff0e70fab1a63387352a25df6c4962bea2404e2cc"
     },
     {
-      "path": "dist/assets/index-COL3DOrh.js",
-      "bytes": 1253848,
-      "sha256": "85c594dd4e5aeb1efcd428044276863e1ab8784b40ce145a859934d946b98b5e"
-    },
-    {
-      "path": "dist/assets/index-KuL7wbVO.css",
+      "path": "dist/assets/index-BnF1-T8A.css",
       "bytes": 101353,
-      "sha256": "ee2b8ff117342548fa790bbb9cac57265f9209fea360a952d16f5a22561c42d9"
+      "sha256": "99227b5965f9fa778fdb1b6b7fb4f11299784a623c3011235a6bb6978be79e1e"
     },
     {
-      "path": "dist/assets/persistence-j9lGBRUe.js",
+      "path": "dist/assets/index-Cz5Hd2s7.js",
+      "bytes": 1253885,
+      "sha256": "b086e766fd659f88c47370caecd9f1878999139cf62090000971f0f3a0e1e6e8"
+    },
+    {
+      "path": "dist/assets/persistence-CjcJpaJs.js",
       "bytes": 1788,
-      "sha256": "ad1e33a8b1039b579c3ea23878ebd7b543437e3cb87c3cf3b8fe96ed493ab06c"
+      "sha256": "d487fc31a91702410c2e187f52c83469b0caf96bcf3c0394405ada2f68abc557"
     },
     {
-      "path": "dist/assets/PuzzleCreatorPage-CAjhsMkL.js",
+      "path": "dist/assets/PuzzleCreatorPage-2AzQrl4Y.js",
       "bytes": 6161,
-      "sha256": "461e881de3a505dce3989bc1d0e55d40bd5e4419d6d3368d6f4cee4c203516d7"
+      "sha256": "d8bc7788e811ce082afa179825091b392a37c927de52b380ee2f4d3801ee0ae0"
     },
     {
-      "path": "dist/assets/PuzzleEditorPage-BYISxABS.js",
+      "path": "dist/assets/PuzzleEditorPage-B8FQVtlQ.js",
       "bytes": 173538,
-      "sha256": "84af17862b97e5ce6eb6da008d05a6e5acfea9d0de80fc080dc01cf3647c4093"
+      "sha256": "c95aaf349e33f6e07a446d7d8be1de98b70a0698ab466292d7f92d391559b7b3"
     },
     {
       "path": "dist/assets/PuzzleEditorPage-DezS-PdD.css",
@@ -76310,7 +76310,7 @@
     {
       "path": "dist/index.html",
       "bytes": 2045,
-      "sha256": "6323ba1c220c47d1217687328ea6399838d20ab279106bb9a29755f35b8e7d6a"
+      "sha256": "01ea00bb932a52384f3413e36f23addc607bbe7cbb59bad2daa742c26d71d65f"
     },
     {
       "path": "dist/lmg/lmg-manifest.json",
@@ -107504,5 +107504,5 @@
     }
   ],
   "bundleBuilt": true,
-  "releaseContentSha256": "1ab3feda2cbd329d04bd9292af4a4e8929a56dcb4cd9b29cf52ab93cb14867fc"
+  "releaseContentSha256": "465b7fc0098a587d14ca702d027baf1afb1157940400a8ea84885a4805d50c44"
 }
