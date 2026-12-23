@@ -147,3 +147,37 @@ for (let i=0;i<12;i++) {
   latestDataRef.current = {...initial, undo: [], redo: [], progress: {...initial.progress, cells: Array.from({length: 2}, () => Array.from({length: 3}, makeCell))}};
 }
 console.log('Mixed pointer solver sequence: 12 rapid tool/digit/selection cycles with immediate post-hold edits passed');
+
+// A normal delete chooses exactly one feature class for the whole selection.
+for (const kind of ['center', 'corner']) {
+  const other = kind === 'center' ? 'corner' : 'center';
+  const cells = Array.from({length: 2}, () => Array.from({length: 3}, makeCell));
+  cells[0][0].notes[kind].add('1');
+  cells[0][1].value = '2'; cells[0][1].notes[kind].add('3');
+  cells[0][2].notes[other].add('4');
+  cells[1][0].value = '5';
+  cells[1][1].given = '6'; cells[1][1].value = '6';
+  cells[1][2].notes[kind].add('7');
+  latestDataRef.current = {...initial, undo:[], redo:[], progress:{...initial.progress, cells, activeTool:kind, selection:[{r:0,c:0},{r:0,c:1},{r:0,c:2},{r:1,c:0},{r:1,c:1}]}};
+  api.handleBackspace();
+  assert.equal(progress().cells[0][0].notes[kind].size, 0);
+  assert.equal(progress().cells[0][1].value, '2', 'visible selected marks take priority over entered digits elsewhere');
+  assert.ok(progress().cells[0][1].notes[kind].has('3'), 'hidden notes are not deleted');
+  assert.ok(progress().cells[0][2].notes[other].has('4'));
+  assert.equal(progress().cells[1][0].value, '5');
+  assert.equal(progress().cells[1][1].given, '6');
+  assert.ok(progress().cells[1][2].notes[kind].has('7'), 'unselected marks stay untouched');
+  assert.equal(latestDataRef.current.undo.length, 1);
+  api.undo(); assert.deepEqual(progress().cells, cells);
+  api.redo(); assert.equal(progress().cells[0][0].notes[kind].size, 0);
+  api.handleBackspace();
+  assert.equal(progress().cells[0][1].value, undefined, 'fallback deletes all selected player digits together');
+  assert.equal(progress().cells[1][0].value, undefined);
+  assert.equal(progress().cells[1][1].value, '6');
+  assert.ok(progress().cells[0][2].notes[other].has('4'), 'fallback does not also delete the other note type');
+  api.handleBackspace();
+  assert.equal(progress().cells[0][1].notes[kind].size, 0, 'now-visible notes take priority again');
+  api.handleBackspace();
+  assert.equal(progress().cells[0][2].notes[other].size, 0, 'fallback clears the other type once higher priority types are absent');
+}
+console.log('Selection-wide delete priority, hidden notes, givens and undo/redo passed for both pencilmark types');

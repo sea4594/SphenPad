@@ -1989,11 +1989,9 @@ export function PuzzlePage(props: { editor?: boolean }) {
       const noteKey = tool === "center" ? "center" : "corner";
       for (const rc of editable) {
         const cell = progress.cells[rc.r][rc.c];
-        // For pencil-mark tools, clear an entered value before clearing hidden notes.
-        if (cell.value != null && !exactTool) {
-          patches.push(patchAt(progress, ["cells", rc.r, rc.c, "value"], undefined));
-          continue;
-        }
+        // Normal delete targets one visible feature type across the entire
+        // selection. Only explicit selective erase may remove hidden notes.
+        if (cell.value != null && !exactTool) continue;
         if (cell.notes[noteKey].size) patches.push(patchAt(progress, ["cells", rc.r, rc.c, "notes", noteKey], new Set<string>()));
       }
       return patches;

@@ -2,6 +2,7 @@ import type { PuzzleDefinition, PuzzleProgress } from "../../core/model";
 import type { Patch } from "../../core/undo";
 import { patchAt } from "../../core/undo";
 import { getSudokuPadLitCells } from "../fog/fogState";
+import { sudokuPadRulesParser } from "../semantics/rulesParser";
 import { validateGrid, type CreatorWorkerValue } from "../creator/worker";
 import { checkerDomain, computePuzzleCandidates, resolvePuzzleCheckerLogic } from "./conflicts";
 
@@ -96,12 +97,14 @@ function visibleCells(def: PuzzleDefinition, progress: PuzzleProgress): Set<stri
   return new Set(getSudokuPadLitCells(current).map(([r, c]) => key(r, c)));
 }
 
-/** Extra cages are safe only when explicitly authored as unique. Cosmetic
- * cages, graphical marks and prose-only rules do not imply a constraint. */
+/** Respect explicit cage uniqueness and SudokuPad's own semantic rule
+ * inference for killer-style cages. Never use concealed cage artwork. */
 function filterUniqueCages(def: PuzzleDefinition, progress: PuzzleProgress, candidates: Map<string, Set<string>>, visible?: ReadonlySet<string>) {
   if (def.meta.creatorPuzzle) return; // The creator validator handles enabled semantic constraints instead.
+  const killerRule = Boolean(sudokuPadRulesParser.hasKillerCage(def.scene?.metadata.rules ?? def.meta.rules));
   for (const cage of def.scene?.cages ?? []) {
-    if (cage.unique !== true || cage.hidden || !Array.isArray(cage.cells) || cage.cells.length < 2) continue;
+    const unique = cage.unique ?? (killerRule && cage.style === "killer");
+    if (!unique || cage.hidden || !Array.isArray(cage.cells) || cage.cells.length < 2) continue;
     const keys = [...new Set(cage.cells.map(([r, c]) => key(r, c)))];
     if (keys.length === def.rows * def.cols || (visible && !keys.every((k) => visible.has(k)))) continue;
     const used = new Set(keys.map((k) => { const [r, c] = k.split(":").map(Number); const cell = progress.cells[r]?.[c]; return normalize(cell?.given ?? cell?.value); }).filter(Boolean));

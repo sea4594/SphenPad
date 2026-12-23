@@ -1,10 +1,10 @@
-Phase 11 dependency-backed release gate — 2026-12-23T18:38:48Z
+Phase 11 dependency-backed release gate — 2026-12-23T21:59:20Z
 Node: v20.20.2
 npm: 10.8.2
 
 [1/11] Clean dependency install
 
-added 274 packages, and audited 275 packages in 42s
+added 274 packages, and audited 275 packages in 44s
 
 51 packages are looking for funding
   run `npm fund` for details
@@ -72,16 +72,16 @@ dist/index.html                                2.05 kB │ gzip:   0.89 kB
 dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
 dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
 dist/assets/index-KuL7wbVO.css               101.35 kB │ gzip:  17.28 kB
-dist/assets/persistence-DF9AcInV.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-o8pM1D-t.js      6.16 kB │ gzip:   2.20 kB
-dist/assets/PuzzleEditorPage-5u7LhH2s.js     173.54 kB │ gzip:  49.86 kB
-dist/assets/index-B_rOWZtG.js              1,253.88 kB │ gzip: 384.19 kB
+dist/assets/persistence-j9lGBRUe.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-CAjhsMkL.js      6.16 kB │ gzip:   2.20 kB
+dist/assets/PuzzleEditorPage-BYISxABS.js     173.54 kB │ gzip:  49.86 kB
+dist/assets/index-COL3DOrh.js              1,253.85 kB │ gzip: 384.16 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 5.05s
+✓ built in 5.45s
 [5/11] Complete Phase 11 creator regression matrix
 
 > sphenpad@0.0.0 test-creator-phase11
@@ -172,7 +172,7 @@ creator Phase 4 search/count/compare UI checks passed
 > tsx scripts/test-creator-phase11-release.ts && node scripts/test-creator-phase11-release-ui.mjs
 
 Phase 11 release parity audit passed: 47/47 upstream tools exercised (50 SphenPad mappings).
-creator Phase 12 stress passed: 320 constraints, 480 cosmetics, 801 objects; inventory 1.7ms
+creator Phase 12 stress passed: 320 constraints, 480 cosmetics, 801 objects; inventory 1.4ms
 Phase 11 release UI/workflow audit passed: 47/47 inventory rows exposed and critical workflows wired.
 creator UI hardening and worker message-flow checks passed
 
@@ -184,6 +184,7 @@ Cell matching: value/highlight/marks/line/multi-select and pointer-release regre
 Creator gesture polish: hold preview, high-resolution line sweep, pan/pinch safeguards, perimeter outline, and duplicate markers passed
 Rapid solver input: same-render keys, tool/selection changes, line edits, 21-step held undo/redo, and final sync passed
 Mixed pointer solver sequence: 12 rapid tool/digit/selection cycles with immediate post-hold edits passed
+Selection-wide delete priority, hidden notes, givens and undo/redo passed for both pencilmark types
 Solver pointer input: 120 rapid taps without clicks, late clicks, immediate post-hold taps, overlapping pointers, cancellation and accessible activation passed
 Solver line preview: synchronous draw/erase, unchanged SVG nodes, backtracking, coalesced turns, final sample, double lanes and one commit per stroke passed
 Line settings: all subdivisions, immediate draw/backtrack/erase/double, coalesced unsnapped freehand, per-lane and whole freehand deletion passed
@@ -240,6 +241,6 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > node scripts/write-phase11-release-hashes.mjs
 
 Phase 11 release hash manifest: PASS (10816 production inputs, 28 creator tests, 10655 built files)
-releaseContentSha256=fb8c821b8b875d49c255ea2b6981f4f2a88f99de6dd5e78d066a62a41ac58e3f
+releaseContentSha256=1ab3feda2cbd329d04bd9292af4a4e8929a56dcb4cd9b29cf52ab93cb14867fc
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

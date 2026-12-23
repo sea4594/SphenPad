@@ -6,7 +6,7 @@ import { sceneWithPuzzleProgress } from "../src/sudokupad/app/progressScene";
 import { makeInitialProgress } from "../src/core/scl";
 import { getSudokuPadLitCells } from "../src/sudokupad/fog/fogState";
 import { createAuthoredPuzzleDefinition } from "../src/sudokupad/creator/nativeAuthoring";
-import { computePuzzleConflictCells, computePuzzleConflictMarks, resolvePuzzleCheckerLogic } from "../src/sudokupad/app/conflicts";
+import { computePuzzleConflictCells, computePuzzleConflictMarks, computePuzzleCandidates, resolvePuzzleCheckerLogic } from "../src/sudokupad/app/conflicts";
 import { pencilmarkAutofillPatches, inferAutofillSymbols, parseAutofillSymbols } from "../src/sudokupad/app/centerAutofill";
 import { applyPatchShared, invertPatch } from "../src/core/undo";
 import { checkEnteredAnswers, computeWrongDigitCells } from "../src/sudokupad/app/answerCheck";
@@ -446,7 +446,7 @@ for (const kind of ["center", "corner"] as const) {
   expect(inferAutofillSymbols(wide,makeInitialProgress(wide))?.join(",") === "3,4,5,6,7,8,9,10,11,12", "custom creator digit range");
   const variant = {...def, logic:{sudokuRules:false, constraints:[{id:"odd",type:"odd",cells:[{r:1,c:0}]},{id:"pair",type:"difference",difference:1,cells:[{r:0,c:0},{r:0,c:1}]}]}};
   expect([...markAt(variant,1,0)!].join("") === "13" && [...markAt(variant,0,1)!].join("") === "2", "structured creator parity and pair constraints");
-  const fog = {...def, scene:{...def.scene!, fog:{initialLightCells:[[0,0],[0,1]] as [number,number][],triggerLinks:[],triggerEffects:[]}}};
+  const fog = {...def, scene:{...def.scene!, fog:{initialLightCells:[[0,0],[0,1],[1,1]] as [number,number][],triggerLinks:[],triggerEffects:[]}}};
   // Prevent the hidden authored given from acting as a player lamp.
   const fogProgress = makeInitialProgress(fog);
   fogProgress.selection = [];
@@ -454,10 +454,30 @@ for (const kind of ["center", "corner"] as const) {
   fogProgress.cells[0][2].value = undefined;
   fogProgress.cells[0][0].given = "1";
   const fogPatches = pencilmarkAutofillPatches(fog, fogProgress, symbols, kind);
-  expect(fogPatches.length === 1 && fogPatches[0].path[1] === 0 && fogPatches[0].path[2] === 1, "autofill must not edit fog-covered cells");
-  expect((fogPatches[0].next as Set<string>).has("2") && !(fogPatches[0].next as Set<string>).has("1"), "hidden givens must not exclude marks; visible givens must");
+  const fogAt = (r: number, c: number) => fogPatches.find((patch) => patch.path[1] === r && patch.path[2] === c)?.next as Set<string> | undefined;
+  expect(fogPatches.length === 14 && fogAt(3,3)?.size === 4, "fill all empty cells, including under fog, without editing givens");
+  expect(fogAt(0,1)?.has("2") && !fogAt(0,1)?.has("1"), "hidden givens must not exclude marks; visible givens must");
+  expect(fogAt(1,1)?.has("2") && !fogAt(1,1)?.has("1"), "partially revealed boxes still exclude visible givens from revealed diagonal box peers");
   const fogDrag = pencilmarkAutofillPatches(fog, fogProgress, symbols, kind, "2");
-  expect(fogDrag.length === 1 && fogDrag[0].path[1] === 0 && fogDrag[0].path[2] === 1, "single-symbol fill uses the same fog eligibility");
-  expect(pencilmarkAutofillPatches(fog, fogProgress, symbols, kind, "1").length === 0, "single-symbol fill respects visible givens");
+  expect(fogDrag.length === 14 && fogDrag.every((patch) => (patch.next as Set<string>).has("2")), "single-symbol fill includes fog-covered cells without consulting hidden givens");
+  const blockedDrag = pencilmarkAutofillPatches(fog, fogProgress, symbols, kind, "1");
+  expect(!blockedDrag.some((patch) => patch.path[1] === 1 && patch.path[2] === 1) && blockedDrag.some((patch) => patch.path[1] === 3 && patch.path[2] === 3), "single-symbol fill respects partially revealed boxes");
+  const fogSelected = {...fogProgress, selection:[{r:1,c:0},{r:3,c:3}]};
+  expect(pencilmarkAutofillPatches(fog, fogSelected, symbols, kind).length === 2, "selection can target only fog-covered cells");
+  // Use the candidate engine directly with an explicit mask: wrong player
+  // digits can remain over fog without lighting it. They are still visible.
+  fogProgress.cells[3][3].value = "3";
+  fogProgress.cells[0][2].value = "2"; // mirrored hidden given is not a player digit
+  const masked = computePuzzleCandidates(fogProgress, def.logic, 4, 4, symbols, new Set(["0:0", "0:1"]));
+  expect(!masked.get("2:3")?.has("3") && !masked.get("2:2")?.has("3"), "player digits in fog constrain column and box peers");
+  expect(masked.get("0:1")?.has("2"), "a hidden given mirrored into progress.value is not a visible digit");
+  const anti = computePuzzleCandidates(fogProgress, {global:["antiknight"], regions:[]}, 4, 4, symbols, new Set(["0:0", "0:1"]));
+  expect(!anti.get("2:1")?.has("1") && !anti.get("1:2")?.has("3"), "explicit global anti-knight applies between revealed and fog-covered cells");
+  const disabledAnti = computePuzzleCandidates(fogProgress, {global:["antiknight"], antiKnight:false, regions:[]}, 4, 4, symbols, new Set(["0:0", "0:1"]));
+  expect(disabledAnti.get("2:1")?.has("1"), "explicitly disabled anti-knight takes precedence");
+  const importedCage = {...def, meta:{...def.meta, creatorPuzzle:false}, logic:{regions:[]}, scene:{...def.scene!, metadata:{...def.scene!.metadata, rules:"Digits cannot repeat in cages."}, cages:[{style:"killer",cells:[[0,0],[2,2]] as [number,number][]}]}};
+  expect(!(pencilmarkAutofillPatches(importedCage, progress, symbols, kind).find((patch) => patch.path[1] === 2 && patch.path[2] === 2)?.next as Set<string>).has("1"), "recognized killer rules apply to killer-style cages without an explicit unique flag");
+  const hiddenCage = {...importedCage, scene:{...importedCage.scene, fog:{initialLightCells:[[0,0],[0,1]] as [number,number][],triggerLinks:[{triggerCells:[[3,0]] as [number,number][],effectCells:[[2,2]] as [number,number][] }],triggerEffects:[]}}};
+  expect((pencilmarkAutofillPatches(hiddenCage, progress, symbols, kind).find((patch) => patch.path[1] === 2 && patch.path[2] === 2)?.next as Set<string>).has("1"), "do not infer uniqueness from concealed killer cages");
 }
 console.log("Preview isolation, wrong digit checker and center/corner pencilmark autofill regressions passed");
