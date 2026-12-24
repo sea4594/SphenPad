@@ -74,6 +74,10 @@ export type PuzzleMeta = {
   archiveVideoHost?: string;
   archiveYouTubeUrl?: string;
   archiveSudokuPadUrl?: string;
+  archiveLMGUrl?: string;
+  archiveLMGRating?: number | null;
+  archiveLMGDifficulty?: string;
+  archiveLMGSolves?: number | null;
 };
 
 export type PuzzleDefinition = {

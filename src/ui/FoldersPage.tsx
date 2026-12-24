@@ -19,6 +19,8 @@ import { fillProgressWithSolutionDigits } from "../core/solutionFill";
 import { fmtHMS } from "../core/time";
 import { AppBrand, scrollActiveMainPageToTop } from "./AppBrand";
 import { PuzzleListPreview } from "./PuzzleListPreview";
+import { StoredPuzzleCardDetails } from "./StoredPuzzleCardDetails";
+import { useLegacyLmgSolveCounts } from "./useLegacyLmgSolveCounts";
 import { IconFolder, IconHome, IconImport, IconSort, IconSortAsc, IconSortDesc } from "./icons";
 import { PopupMenuButton } from "./PopupMenuButton";
 import { SelectControl, type SelectControlOption } from "./SelectControl";
@@ -210,6 +212,7 @@ export function FoldersPage(props: { active?: boolean }) {
   const [initialFoldersLoaded, setInitialFoldersLoaded] = useState(false);
 
   const [rows, setRows] = useState<StoredPuzzle[]>([]);
+  const legacyLmgSolveCounts = useLegacyLmgSolveCounts(rows, active);
   const [folders, setFolders] = useState<PuzzleFolder[]>([]);
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialPrefs.sortOrder);
   const [sortDirection, setSortDirection] = useState<SortDirection>(initialPrefs.sortDirection);
@@ -930,20 +933,12 @@ export function FoldersPage(props: { active?: boolean }) {
                         onClick={() => openPuzzle(row.key)}
                       >
                         <div className="menuPuzzleSummary">
-                          <div className="menuPuzzleTitleWrap">
-                            <div className="menuPuzzleTitle">{row.def?.meta?.title || "(untitled)"}</div>
-                            {row.def.meta.creatorPuzzle ? <div className="creatorOwnedBadge">Creator · editable</div> : null}
-                            {row.def?.meta?.author ? (
-                              <div className="muted menuPuzzleAuthor">
-                                {row.def.meta.author}
-                              </div>
-                            ) : null}
-                            <ul className="menuPuzzleConstraintList">
-                              {constraintBullets.map((constraint) => (
-                                <li key={`${row.key}-${constraint}`}>{constraint}</li>
-                              ))}
-                            </ul>
-                          </div>
+                          <StoredPuzzleCardDetails
+                            def={row.def}
+                            constraints={constraintBullets}
+                            solved={puzzleStatus(row) === "complete"}
+                            legacyLmgSolves={legacyLmgSolveCounts.get(row.def.meta.archiveLMGUrl ?? "")}
+                          />
 
                           <div className="row menuPuzzleMeta">
                             <div>{fmtHMS(row.progress?.totalMillis ?? 0)}</div>

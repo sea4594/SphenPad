@@ -1027,6 +1027,10 @@ export function PuzzlePage(props: { editor?: boolean }) {
           "archiveVideoHost",
           "archiveYouTubeUrl",
           "archiveSudokuPadUrl",
+          "archiveLMGUrl",
+          "archiveLMGRating",
+          "archiveLMGDifficulty",
+          "archiveLMGSolves",
         ] as const) {
           if (oldMeta[field] !== undefined) preservedArchiveMeta[field] = oldMeta[field];
         }

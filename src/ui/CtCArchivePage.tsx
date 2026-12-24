@@ -11,6 +11,8 @@ import { loadFromSudokuPad } from "../core/sudokupad";
 import { fmtHMS } from "../core/time";
 import { AppBrand, scrollActiveMainPageToTop } from "./AppBrand";
 import { GridCanvas } from "./GridCanvas";
+import { ArchiveCardDetails } from "./ArchiveCardDetails";
+import { displayCollection, formatDurationHm, normalizeLmgDifficulty, SUDOKUPAD_ICON_URL, YOUTUBE_ICON_DATA_URL } from "./archiveCardData";
 import { IconFolder, IconHome, IconImport, IconPlay, IconSort, IconSortAsc, IconSortDesc } from "./icons";
 import { MobileMultiSelectFilter } from "./MobileMultiSelectFilter";
 import { SelectControl, type SelectControlOption } from "./SelectControl";
@@ -176,13 +178,6 @@ const ARCHIVE_SORT_OPTIONS: SelectControlOption[] = [
   { value: "video_length", label: "Video length" },
 ];
 
-const SUDOKUPAD_ICON_URL =
-  "https://sudokupad.app/images/sudokupad_square_logo.png";
-
-const YOUTUBE_ICON_DATA_URL =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='4' width='22' height='16' rx='4' fill='%23ff0000'/%3E%3Cpolygon points='10,8 17,12 10,16' fill='white'/%3E%3C/svg%3E";
-
-const COLLECTION_NONE_VALUE = "none";
 const MOBILE_MEDIA_QUERY = "(max-width: 760px)";
 const MOBILE_VISIBLE_ROWS_INITIAL = 50;
 const MOBILE_VISIBLE_ROWS_STEP = 50;
@@ -212,17 +207,6 @@ const DEFAULT_LMG_FILTER_PREFS: ArchiveFilterPrefs = {
   sortField: "rating",
   sortDirection: "desc",
 };
-
-function normalizeLmgDifficulty(value: string): string {
-  const raw = clean(value);
-  if (!raw) return "Unrated";
-  if (/very hard|extrem|sehr schwer|expert/i.test(raw)) return "Very hard";
-  if (/very easy|sehr leicht/i.test(raw)) return "Very easy";
-  if (/mittelschwer|medium|moderate/i.test(raw)) return "Medium";
-  if (/schwer|hard|difficult/i.test(raw)) return "Hard";
-  if (/leicht|easy/i.test(raw)) return "Easy";
-  return raw;
-}
 
 function writeArchiveFilterPrefs(catalog: ArchiveCatalog, prefs: ArchiveFilterPrefs) {
   const value = JSON.stringify(prefs);
@@ -280,22 +264,6 @@ function parseMinutesToSeconds(text: string): number | null {
   const value = Number(clean(text));
   if (!Number.isFinite(value) || value < 0) return null;
   return Math.round(value * 60);
-}
-
-function formatDurationHm(seconds: number | null): string {
-  if (seconds == null || seconds < 0) return "~";
-  const totalMinutes = Math.floor(seconds / 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours <= 0) return `${minutes}m`;
-  if (minutes <= 0) return `${hours}h`;
-  return `${hours}h ${minutes}m`;
-}
-
-function displayCollection(collection: string): string {
-  const normalized = clean(collection);
-  if (!normalized || normalized.toLowerCase() === COLLECTION_NONE_VALUE) return "";
-  return normalized;
 }
 
 function splitConstraintTypes(value: string): string[] {
@@ -1238,6 +1206,7 @@ export function CtCArchivePage(props: { active?: boolean }) {
           archiveLMGUrl: entry.lmgUrl,
           archiveLMGRating: entry.lmgRating,
           archiveLMGDifficulty: entry.lmgDifficulty,
+          archiveLMGSolves: entry.lmgSolves,
         } : {}),
       },
     };
@@ -1794,7 +1763,6 @@ export function CtCArchivePage(props: { active?: boolean }) {
                 const constraints = entry.constraintTypes.length ? entry.constraintTypes
                   : catalog === "lmg" && previewDef ? puzzleConstraintLabels(previewDef) : [];
                 const author = clean(entry.puzzleAuthor) || (catalog === "lmg" ? clean(previewDef?.meta?.author) : "");
-                const collection = displayCollection(entry.collection);
 
                 return (
                   <div
@@ -1803,100 +1771,10 @@ export function CtCArchivePage(props: { active?: boolean }) {
                     data-archive-entry-id={entry.id}
                   >
                     <div className="archiveEntryHead">
-                      <div className="archiveEntryMain archiveDetailsGrid">
-                        {entry.sudokuPadUrl ? (
-                          <a
-                            className="btn archiveOpenIcon archiveSudokuPadIcon"
-                            href={entry.sudokuPadUrl}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            title="Open SudokuPad"
-                            aria-label="Open SudokuPad"
-                          >
-                            <img src={SUDOKUPAD_ICON_URL} alt="" className="archiveIconImage" />
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn archiveOpenIcon archiveSudokuPadIcon"
-                            disabled
-                            title="Open SudokuPad"
-                            aria-label="Open SudokuPad"
-                          >
-                            <img src={SUDOKUPAD_ICON_URL} alt="" className="archiveIconImage" />
-                          </button>
-                        )}
-
-                        <div className="archiveInfoText archivePuzzleInfo">
-                          <div className="archiveEntryTitle">
-                            {solved ? "✓ " : ""}
-                            {display(entry.title)}
-                            {collection ? (
-                              <span className="archiveEntryCollection">
-                                {" "}
-                                (Collection: {collection})
-                              </span>
-                            ) : null}
-                          </div>
-
-                          <div className="archiveMetaSmall">{display(author)}</div>
-
-                          {constraints.length ? (
-                            <ul className="archiveConstraintList">
-                              {constraints.map((constraint) => (
-                                <li key={`${entry.id}-${constraint}`}>{constraint}</li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <div className="archiveMetaMedium">~</div>
-                          )}
-                        </div>
-
-                        {(entry.lmgUrl || entry.youtubeUrl) ? (
-                          <a
-                            className="btn archiveOpenIcon archiveYoutubeIcon"
-                            href={entry.lmgUrl || entry.youtubeUrl}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            title={entry.lmgUrl ? "Open on LMG" : "Open YouTube"}
-                            aria-label={entry.lmgUrl ? "Open on LMG" : "Open YouTube"}
-                          >
-                            {entry.lmgUrl ? <span aria-hidden="true">LMG</span> : <img src={YOUTUBE_ICON_DATA_URL} alt="" className="archiveIconImage" />}
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn archiveOpenIcon archiveYoutubeIcon"
-                            disabled
-                            title="Open YouTube"
-                            aria-label="Open YouTube"
-                          >
-                            <img src={YOUTUBE_ICON_DATA_URL} alt="" className="archiveIconImage" />
-                          </button>
-                        )}
-
-                        <div className="archiveInfoText archiveVideoInfo">
-                          {entry.lmgUrl ? (
-                            <>
-                              <div className="archiveVideoTitle">Logic Masters Germany</div>
-                              <div className="archiveMetaSmall">Difficulty: {normalizeLmgDifficulty(entry.lmgDifficulty ?? "")}</div>
-                              <div className="archiveMetaMedium">
-                                Quality: {entry.lmgRating != null ? `${entry.lmgRating}%` : "Unrated"}
-                                {" · "}Solves: {entry.lmgSolves != null ? entry.lmgSolves.toLocaleString() : "Unknown"}
-                              </div>
-                              {entry.videoDate && <div className="archiveMetaSmall">Published: {entry.videoDate}</div>}
-                            </>
-                          ) : (
-                            <>
-                              <div className="archiveVideoTitle">{display(entry.videoTitle)}</div>
-                              <div className="archiveMetaSmall">{display(entry.videoDate)}</div>
-                              <div className="archiveMetaMedium">
-                                {formatDurationHm(entry.videoLengthSeconds)} - {display(entry.videoHost)}
-                              </div>
-                            </>
-                          )}
-                        </div>
-                      </div>
+                      <ArchiveCardDetails
+                        data={{ ...entry, author, constraints }}
+                        solved={solved}
+                      />
 
                       <div className="archivePreviewStack">
                         <button

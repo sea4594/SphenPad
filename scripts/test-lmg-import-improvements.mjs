@@ -20,7 +20,7 @@ test('clear filters remains in search row; Surprise me is full-width and outside
 
 test('LMG filter difficulty follows actual ascending difficulty, including very easy', () => {
   assert.match(ui, /const order = \["Very easy", "Easy", "Medium", "Hard", "Very hard", "Unrated"\]/);
-  assert.match(ui, /\/very easy\|sehr leicht\/i/);
+  assert.match(readFileSync("src/ui/archiveCardData.ts", "utf8"), /\/very easy\|sehr leicht\/i/);
   assert.match(ui, /\{ value: "date", label: "Published date" \}/);
   assert.doesNotMatch(ui, /catalog === "lmg" && \(sortField === "video_length" \|\| sortField === "date"\)/);
 });

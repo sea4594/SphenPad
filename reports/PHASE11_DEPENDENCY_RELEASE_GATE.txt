@@ -1,4 +1,4 @@
-Phase 11 dependency-backed release gate — 2026-12-23T23:24:39Z
+Phase 11 dependency-backed release gate — 2026-12-24T04:08:26Z
 Node: v20.20.2
 npm: 10.8.2
 
@@ -40,7 +40,7 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
   303:6  warning  React Hook useLayoutEffect has a missing dependency: 'updateSolverLinePreview'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
 /Users/sea/Desktop/SphenPad/src/ui/CtCArchivePage.tsx
-  653:6  warning  React Hook useEffect has a missing dependency: 'refreshRows'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  621:6  warning  React Hook useEffect has a missing dependency: 'refreshRows'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
 
 /Users/sea/Desktop/SphenPad/src/ui/PopupMenuButton.tsx
    97:6  warning  React Hook useEffect has a missing dependency: 'positionMenu'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
@@ -65,23 +65,23 @@ npm audit: only the known Firebase/Firestore browser-only grpc advisories are pr
 
 vite v7.3.1 building client environment for production...
 transforming...
-✓ 201 modules transformed.
+✓ 205 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                                2.05 kB │ gzip:   0.89 kB
 dist/assets/solver.worker-BxTSKx6e.js         68.20 kB
 dist/assets/PuzzleEditorPage-DezS-PdD.css      6.86 kB │ gzip:   1.67 kB
-dist/assets/index-BnF1-T8A.css               101.35 kB │ gzip:  17.28 kB
-dist/assets/persistence-oFLZN0d3.js            1.79 kB │ gzip:   0.71 kB
-dist/assets/PuzzleCreatorPage-CK-FR7QV.js      6.16 kB │ gzip:   2.20 kB
-dist/assets/PuzzleEditorPage-RrY9-_FP.js     173.54 kB │ gzip:  49.86 kB
-dist/assets/index-CTO2KFP3.js              1,256.19 kB │ gzip: 384.87 kB
+dist/assets/index-C1kYDDZm.css               101.38 kB │ gzip:  17.28 kB
+dist/assets/persistence-DAW0qotk.js            1.79 kB │ gzip:   0.71 kB
+dist/assets/PuzzleCreatorPage-D3pwid5Q.js      6.16 kB │ gzip:   2.20 kB
+dist/assets/PuzzleEditorPage-BaspHaF8.js     173.54 kB │ gzip:  49.86 kB
+dist/assets/index-Ddbs1brX.js              1,257.44 kB │ gzip: 385.62 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 5.05s
+✓ built in 5.01s
 [5/11] Complete Phase 11 creator regression matrix
 
 > sphenpad@0.0.0 test-creator-phase11
@@ -172,7 +172,7 @@ creator Phase 4 search/count/compare UI checks passed
 > tsx scripts/test-creator-phase11-release.ts && node scripts/test-creator-phase11-release-ui.mjs
 
 Phase 11 release parity audit passed: 47/47 upstream tools exercised (50 SphenPad mappings).
-creator Phase 12 stress passed: 320 constraints, 480 cosmetics, 801 objects; inventory 1.5ms
+creator Phase 12 stress passed: 320 constraints, 480 cosmetics, 801 objects; inventory 1.4ms
 Phase 11 release UI/workflow audit passed: 47/47 inventory rows exposed and critical workflows wired.
 creator UI hardening and worker message-flow checks passed
 
@@ -241,7 +241,7 @@ SudokuPad compatibility manifest: PASS (67 JS/CSS assets, 13 fonts)
 > sphenpad@0.0.0 write-phase11-release-hashes
 > node scripts/write-phase11-release-hashes.mjs
 
-Phase 11 release hash manifest: PASS (10817 production inputs, 28 creator tests, 10655 built files)
-releaseContentSha256=313cd529b4888a063dd34b97206872c3142e2e854a0bd72cab9ca8864f392acc
+Phase 11 release hash manifest: PASS (10821 production inputs, 28 creator tests, 10655 built files)
+releaseContentSha256=e0f3f669a72b546b32260acb5528003da478b1c2328644655659b1e42e66fb41
 
 PHASE 11 DEPENDENCY-BACKED RELEASE GATE PASSED

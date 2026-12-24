@@ -20,7 +20,9 @@ requireText(player, "if (!requestedCreatorPlaytest) await upsertPuzzle", "playte
 requireText(player, "state: location.state", "creator return state forwarding");
 requireText(menu, "creatorSudokuPadUrl(row.def)", "Home creator SudokuPad link export");
 requireText(folders, "creatorSudokuPadUrl(row.def)", "folder creator SudokuPad link export");
-requireText(menu, "Creator · editable", "creator ownership marker");
+requireText(menu, "<StoredPuzzleCardDetails", "Home shared card details");
+requireText(folders, "<StoredPuzzleCardDetails", "folder shared card details");
+requireText(read("src/ui/StoredPuzzleCardDetails.tsx"), "Creator · editable", "creator ownership marker");
 requireText(menu, "Edit in Creator", "Home creator edit action");
 requireText(menu, "setCreatorProjectPublished", "Home creator unpublish action");
 requireText(storage, "creatorPublished === true", "unpublished creator puzzle filter");
